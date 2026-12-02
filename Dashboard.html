@@ -2756,19 +2756,91 @@ window.addEventListener("load", function() {
 </script>
 
 <script id="shoppilot-pwa">
-(()=>{
- const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
- let promptEvent=null;
- const wrap=document.createElement('div'); wrap.id='spInstallWrap';
- const btn=document.createElement('button'); btn.id='spInstallBtn'; btn.type='button'; btn.textContent=standalone?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
- const help=document.createElement('div'); help.id='spInstallHelp'; help.innerHTML='<button type="button" aria-label="Close">×</button><strong>Install ShopPilot</strong><br>On iPhone/iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.<br>On Android or Windows: use your browser’s Install option.';
- help.querySelector('button').onclick=()=>help.style.display='none';
- btn.onclick=async()=>{ if(standalone){help.style.display='block';return;} if(isIOS){help.style.display='block';return;} if(promptEvent){promptEvent.prompt(); const result=await promptEvent.userChoice; if(result&&result.outcome==='accepted') btn.textContent='✓ ShopPilot Installed'; promptEvent=null; return;} help.style.display='block'; };
- wrap.append(btn,help); document.body.appendChild(wrap);
- window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
- window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;});
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
+(() => {
+  let installPrompt = null;
+
+  const isIOS =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" &&
+     navigator.maxTouchPoints > 1);
+
+  const isInstalled = () =>
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  const wrap = document.createElement("div");
+  wrap.id = "spInstallWrap";
+
+  const btn = document.createElement("button");
+  btn.id = "spInstallBtn";
+  btn.type = "button";
+
+  const help = document.createElement("div");
+  help.id = "spInstallHelp";
+
+  help.innerHTML = `
+    <button type="button" aria-label="Close">×</button>
+    <strong>Install ShopPilot</strong><br>
+    ${isIOS
+      ? "Tap Share in Safari, then choose Add to Home Screen."
+      : "Open your browser menu and choose Install ShopPilot or Add to Home Screen."}
+  `;
+
+  help.querySelector("button").onclick = () => {
+    help.style.display = "none";
+  };
+
+  function updateButton() {
+    btn.textContent = isInstalled()
+      ? "✓ ShopPilot Installed"
+      : "⬇ Install ShopPilot";
+  }
+
+  updateButton();
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    installPrompt = event;
+    updateButton();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    updateButton();
+    help.style.display = "none";
+  });
+
+  btn.addEventListener("click", async () => {
+    if (isInstalled()) {
+      updateButton();
+      return;
+    }
+
+    if (isIOS || !installPrompt) {
+      help.style.display = "block";
+      return;
+    }
+
+    const prompt = installPrompt;
+    installPrompt = null;
+
+    await prompt.prompt();
+
+    const result = await prompt.userChoice;
+
+    if (result.outcome === "accepted") {
+      btn.textContent = "✓ ShopPilot Installed";
+    }
+  });
+
+  wrap.append(btn, help);
+  document.body.appendChild(wrap);
+
+  if ("serviceWorker" in navigator &&
+      location.protocol === "https:") {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => console.error("PWA registration:", error));
+  }
 })();
 </script>
 </body>
