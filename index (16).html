@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopPilot | Manage. Grow. Succeed.</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg:#050d20; --panel:#101d36; --blue:#087cff; --cyan:#00c8ff;
+      --white:#f8fafc; --muted:#a8bad4; --border:#263750;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--white); overflow-x:hidden; }
+    a { color:inherit; text-decoration:none; }
+    button,input,select { font:inherit; }
+    .navbar {
+      position:absolute; top:0; left:0; width:100%; padding:22px 6%;
+      display:flex; align-items:center; justify-content:space-between; gap:20px; z-index:10;
+    }
+    .logo { font-size:29px; font-weight:800; letter-spacing:-1.5px; white-space:nowrap; }
+    .logo span { color:var(--cyan); }
+    .logo small { display:block; font-size:11px; color:var(--muted); letter-spacing:1px; font-weight:500; }
+    .brand-icon {
+      display:inline-flex; align-items:center; justify-content:center; width:39px; height:39px;
+      margin-right:7px; border-radius:11px; color:white; font-size:25px; font-weight:800;
+      background:linear-gradient(135deg,#00c8ff,#087cff); box-shadow:0 0 20px rgba(0,140,255,.45);
+      vertical-align:middle;
+    }
+    .nav-links {
+      display:flex; gap:30px; align-items:center; padding:15px 28px;
+      border:1px solid #263c63; background:rgba(12,28,57,.75);
+      backdrop-filter:blur(15px); border-radius:40px;
+    }
+    .nav-links a { color:#d4e2f7; font-size:13px; transition:.3s; }
+    .nav-links a:hover { color:var(--cyan); }
+    .nav-actions { display:flex; gap:12px; }
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:9px;
+      border-radius:30px; padding:14px 23px; font-size:13px; font-weight:700;
+      cursor:pointer; border:1px solid transparent; transition:.3s;
+    }
+    .btn-primary {
+      background:linear-gradient(110deg,#087cff,#0753db); color:white;
+      box-shadow:0 0 22px rgba(0,119,255,.35);
+    }
+    .btn-primary:hover { transform:translateY(-3px); box-shadow:0 0 30px rgba(0,150,255,.6); }
+    .btn-outline { border-color:#49658e; background:rgba(5,15,35,.7); color:white; }
+    .hero {
+      min-height:760px; padding:175px 6% 90px; position:relative; display:flex;
+      align-items:center; overflow:hidden;
+      background:
+        linear-gradient(90deg,#050d20 5%,rgba(5,13,32,.96) 32%,rgba(5,13,32,.55) 65%,rgba(5,13,32,.25)),
+        linear-gradient(0deg,#050d20 0%,transparent 35%),
+        url('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=85') center/cover;
+    }
+    .hero::after {
+      content:""; position:absolute; width:600px; height:600px; border-radius:50%;
+      background:#006aff; filter:blur(180px); opacity:.16; right:-200px; top:80px;
+    }
+    .hero-content { max-width:850px; position:relative; z-index:2; }
+    .eyebrow {
+      display:inline-block; padding:10px 17px; border:1px solid #087cff; border-radius:30px;
+      color:#b8dcff; background:rgba(0,100,255,.12); font-size:12px; margin-bottom:25px;
+      box-shadow:0 0 20px rgba(0,119,255,.15);
+    }
+    .hero h1 { font-size:clamp(42px,5.2vw,68px); line-height:1.08; letter-spacing:-2px; font-weight:800; margin-bottom:22px; }
+    .gradient-text {
+      background:linear-gradient(90deg,#00d5ff,#397cff); -webkit-background-clip:text;
+      background-clip:text; color:transparent;
+    }
+    .hero p { color:#c0cde1; font-size:17px; line-height:1.8; max-width:570px; margin-bottom:30px; }
+    .hero-buttons { display:flex; gap:15px; flex-wrap:wrap; }
+    .floating-stats { position:absolute; z-index:3; right:6%; bottom:75px; display:flex; flex-direction:column; gap:13px; }
+    .glass-card {
+      display:flex; align-items:center; gap:13px; min-width:225px; padding:15px 19px;
+      border:1px solid rgba(150,190,255,.25); border-radius:14px; background:rgba(9,25,51,.72);
+      backdrop-filter:blur(15px); box-shadow:0 15px 40px rgba(0,0,0,.2);
+      animation:floatCard 5s ease-in-out infinite;
+    }
+    .glass-card:nth-child(2) { animation-delay:.7s; }
+    .glass-card:nth-child(3) { animation-delay:1.4s; }
+    .glass-icon { font-size:25px; }
+    .glass-card strong { display:block; font-size:13px; }
+    .glass-card p { font-size:11px; color:var(--muted); margin:5px 0 0; }
+    @keyframes floatCard { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
+    .features { padding:75px 6% 90px; background:linear-gradient(180deg,#07132a,#050d20); }
+    .section-heading { text-align:center; margin-bottom:38px; }
+    .section-heading span { color:var(--cyan); font-size:13px; font-weight:700; }
+    .section-heading h2 { font-size:clamp(27px,4vw,40px); margin-top:12px; }
+    .feature-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; }
+    .feature-card {
+      background:linear-gradient(145deg,#101e39,#09152c); border:1px solid #203b65;
+      border-radius:17px; padding:28px 17px; text-align:center; transition:.3s;
+    }
+    .feature-card:hover { transform:translateY(-7px); border-color:var(--blue); box-shadow:0 10px 35px rgba(0,100,255,.13); }
+    .feature-icon { font-size:30px; margin-bottom:17px; }
+    .feature-card h3 { font-size:15px; margin-bottom:9px; }
+    .feature-card p { font-size:12px; color:var(--muted); line-height:1.6; }
+    .about {
+      padding:80px 8%; display:grid; grid-template-columns:1fr 1fr; gap:60px;
+      align-items:center; background:#071329;
+    }
+    .about h2 { font-size:38px; line-height:1.2; margin:15px 0; }
+    .about p { color:var(--muted); line-height:1.9; font-size:14px; }
+    .about-visual {
+      min-height:330px; border:1px solid #24446e; border-radius:24px;
+      background:
+        linear-gradient(135deg,rgba(0,120,255,.2),rgba(0,0,0,.15)),
+        url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1000&q=85') center/cover;
+      box-shadow:0 0 50px rgba(0,100,255,.12);
+    }
+    .auth-section { padding:100px 20px; background:#080f20; scroll-margin-top:30px; }
+    .auth-container { max-width:520px; margin:auto; }
+    .auth-heading { text-align:center; margin-bottom:35px; }
+    .auth-tag { color:#00c8ff; font-size:12px; letter-spacing:2px; font-weight:700; }
+    .auth-heading h2 { color:#f8fafc; font-size:32px; margin:15px 0; }
+    .auth-heading p { color:#a8bad4; }
+    .auth-card {
+      background:#101d36; border:1px solid #263750; border-radius:18px; padding:30px;
+      box-shadow:0 20px 60px rgba(0,0,0,.25);
+    }
+    .auth-tabs { display:flex; gap:10px; margin-bottom:25px; }
+    .auth-tabs button {
+      flex:1; padding:13px; border:1px solid #263750; border-radius:9px;
+      background:transparent; color:#a8bad4; cursor:pointer;
+    }
+    .auth-tabs button.active { background:#087cff; color:white; border-color:#087cff; }
+    .auth-card label { display:block; color:#dce8f8; margin:15px 0 7px; font-size:13px; }
+    .auth-card input {
+      width:100%; padding:13px; border-radius:9px; border:1px solid #263750;
+      background:#0b1220; color:white; outline:none;
+    }
+    .auth-card input:focus { border-color:#087cff; }
+    .auth-submit {
+      width:100%; padding:15px; margin-top:25px; border:none; border-radius:9px;
+      background:linear-gradient(135deg,#087cff,#00aaff); color:white; font-weight:700; cursor:pointer;
+    }
+    .auth-submit:disabled { opacity:.6; cursor:wait; }
+    .forgot-password {
+      display:block; margin:14px 0 0 auto; background:none; border:none;
+      color:#00c8ff; cursor:pointer; font-size:12px;
+    }
+    #authMessage { color:#a8bad4; text-align:center; font-size:13px; line-height:1.6; margin-top:15px; }
+    .footer { padding:30px 6%; text-align:center; border-top:1px solid #1d3455; color:#8fa5c3; font-size:12px; }
+    @media(max-width:1100px) { .floating-stats { display:none; } }
+    @media(max-width:950px) {
+      .nav-links { display:none; } .feature-grid { grid-template-columns:repeat(2,1fr); }
+      .about { grid-template-columns:1fr; }
+    }
+    .auth-card input{transition:border-color .2s,box-shadow .2s}.auth-card input:focus{box-shadow:0 0 0 3px rgba(0,124,255,.13)}
+    .section-heading h2,.about h2{letter-spacing:-1.2px}
+    .feature-card{box-shadow:0 12px 35px rgba(0,0,0,.12)}
+    .hero{background-blend-mode:normal}
+    @media(max-width:600px) {
+      .navbar { padding:18px 5%; } .logo { font-size:23px; }
+      .nav-actions .btn { padding:11px 13px; font-size:11px; }
+      .hero { min-height:690px; padding:145px 6% 80px; background-position:58% center; }
+      .hero h1 { letter-spacing:-2px; } .hero p { font-size:14px; }
+      .feature-grid { grid-template-columns:1fr; } .about h2 { font-size:30px; }
+      .auth-card { padding:22px; } .auth-heading h2 { font-size:27px; }
+    }
+    /* ShopPilot public-homepage refinement */
+    .navbar{position:fixed;padding:15px 6%;background:rgba(5,13,32,.82);backdrop-filter:blur(18px);border-bottom:1px solid rgba(148,180,225,.12)}
+    .nav-links{padding:12px 23px}
+    .hero{min-height:720px;padding-top:185px}
+    .hero-content{max-width:760px}
+    .hero h1{font-size:clamp(40px,5vw,64px);letter-spacing:-2.5px}
+    .hero p{font-size:16px;max-width:590px}
+    .features{padding-top:88px;padding-bottom:100px}
+    .feature-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));max-width:1280px;margin:0 auto}
+    .feature-card{min-height:190px;text-align:left;padding:25px 22px}
+    .feature-card p{font-size:13px}
+    .about{padding-top:100px;padding-bottom:100px}
+    .about-visual{min-height:360px}
+    .auth-section{padding-top:90px;padding-bottom:100px}
+    .auth-card{box-shadow:0 24px 70px rgba(0,0,0,.3)}
+    .btn:focus-visible,.auth-submit:focus-visible,.auth-tabs button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+    @media(max-width:950px){.navbar{position:absolute}.hero{padding-top:150px}}
+    @media(max-width:600px){.hero{min-height:650px;padding-top:145px}.hero h1{font-size:clamp(37px,10vw,48px)}.hero p{font-size:14px}.feature-card{min-height:0}.about{gap:35px}}
+  </style>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdpfDW8ElWvvL8HGONTajvuV-psWX3d8M",
+      authDomain: "shop-pilot-c4886.firebaseapp.com",
+      projectId: "shop-pilot-c4886",
+      storageBucket: "shop-pilot-c4886.firebasestorage.app",
+      messagingSenderId: "263096259379",
+      appId: "1:37b1c175fb15d5a43c6446",
+      measurementId: "G-Q715968NQG"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const auth = firebase.auth();
+
+    // Persist the Firebase session across refreshes and browser restarts.
+    // Login and registration await this before using Firebase Authentication.
+    const authPersistence = auth.setPersistence(
+      firebase.auth.Auth.Persistence.LOCAL
+    );
+
+    const WORKER_URL =
+      "https://shoppilot-api.leoamenya82.workers.dev";
+
+    const DASHBOARD_URL =
+      "https://fixitai-official.github.io/shoppilot/Dashboard.html";
+  </script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#0B1324">
+
+<style id="shoppilot-pwa-style">
+#spInstallWrap{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;gap:8px;align-items:center;font-family:Inter,Arial,sans-serif}
+#spInstallBtn{border:0;border-radius:999px;padding:12px 17px;background:linear-gradient(135deg,#06B6D4,#2563EB);color:#fff;font-weight:700;box-shadow:0 8px 24px #0004;cursor:pointer}
+#spInstallHelp{display:none;max-width:290px;background:#101c30;color:#fff;border:1px solid #456;border-radius:12px;padding:14px;font-size:13px;line-height:1.5;box-shadow:0 8px 24px #0005}
+#spInstallHelp button{float:right;background:transparent;color:#fff;border:0;font-size:18px;cursor:pointer}
+@media(max-width:600px){#spInstallWrap{right:12px;bottom:12px}#spInstallBtn{padding:11px 14px}}
+</style>
+</head>
+
+<body>
+  <header class="navbar">
+    <a href="#top" class="logo" onclick="scrollHome(event)">
+      <span class="brand-icon">▥</span>
+      Shop<span>Pilot</span>
+      <small>MANAGE • GROW • SUCCEED</small>
+    </a>
+    <nav class="nav-links">
+      <a href="#top" onclick="scrollHome(event)">Home</a><a href="#features" onclick="scrollToSection(event, 'features')">Features</a>
+      <a href="#about" onclick="scrollToSection(event, 'about')">About</a><a href="#contact" onclick="scrollToSection(event, 'contact')">Contact</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-outline" onclick="openAuth('login')">Log In</button>
+      <button class="btn btn-primary" onclick="openAuth('register')">Get Started</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-content">
+        <div class="eyebrow">✦ THE SMART BUSINESS MANAGEMENT SOLUTION</div>
+        <h1>ShopPilot<br>Run Your Business<br><span class="gradient-text">Smarter, Not Harder.</span></h1>
+        <p>Track sales, manage inventory, monitor expenses and understand your business — all in one simple, powerful management platform.</p>
+        <div class="hero-buttons">
+          <button class="btn btn-primary" onclick="openAuth('register')">🚀 Get Started</button>
+          <a href="#features" class="btn btn-outline" onclick="scrollToSection(event, 'features')">Explore Features →</a>
+        </div>
+      </div>
+      <div class="floating-stats">
+        <div class="glass-card"><div class="glass-icon">📈</div><div><strong>Sales Analytics</strong><p>Understand your growth</p></div></div>
+        <div class="glass-card"><div class="glass-icon">📦</div><div><strong>Inventory Control</strong><p>Keep track of your stock</p></div></div>
+        <div class="glass-card"><div class="glass-icon">🔔</div><div><strong>Smart Alerts</strong><p>Stay ahead of low stock</p></div></div>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="section-heading"><span>POWERFUL FEATURES</span><h2>Everything Your Shop Needs</h2></div>
+      <div class="feature-grid">
+        <div class="feature-card"><div class="feature-icon">📦</div><h3>Inventory Management</h3><p>Track your products and know when stock is running low.</p></div>
+        <div class="feature-card"><div class="feature-icon">📈</div><h3>Sales Analytics</h3><p>Understand your sales and monitor business performance.</p></div>
+        <div class="feature-card"><div class="feature-icon">💳</div><h3>Expense Tracking</h3><p>Keep track of business expenses and costs.</p></div>
+        <div class="feature-card"><div class="feature-icon">🔔</div><h3>Smart Alerts</h3><p>Identify products that need restocking.</p></div>
+        <div class="feature-card"><div class="feature-icon">📱</div><h3>Easy to Use</h3><p>Manage your shop from your phone or computer.</p></div>
+      </div>
+    </section>
+
+    <section class="about" id="about">
+      <div>
+        <span class="gradient-text">ABOUT SHOPPILOT</span>
+        <h2>Helping Businesses Grow, One Shop at a Time.</h2>
+        <p>ShopPilot aims to make business management easier for small shop owners. Our goal is to give businesses simple tools to organize inventory, record sales, understand expenses and make better decisions.<br><br>From local retail shops to growing businesses, ShopPilot is built to make everyday management simpler.</p>
+      </div>
+      <div class="about-visual"></div>
+    </section>
+
+    <section class="auth-section" id="authSection">
+      <div class="auth-container">
+        <div class="auth-heading">
+          <span class="auth-tag">YOUR BUSINESS, UNDER CONTROL</span>
+          <h2 id="authTitle">Create your ShopPilot account</h2>
+          <p id="authDescription">Join ShopPilot and manage your shop smarter.</p>
+        </div>
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button type="button" id="registerTab" onclick="switchAuth('register')">Create Account</button>
+            <button type="button" id="loginTab" onclick="switchAuth('login')">Sign In</button>
+          </div>
+
+          <form id="registerForm">
+            <label for="shopName">Business Name</label>
+            <input id="shopName" type="text" placeholder="e.g. John's Store" maxlength="100" autocomplete="organization" required>
+            <label for="registerPhone">Phone Number</label>
+            <input id="registerPhone" type="tel" placeholder="e.g. 07XX XXX XXX" maxlength="40" autocomplete="tel" required>
+            <label for="registerEmail">Email Address</label>
+            <input id="registerEmail" type="email" placeholder="you@example.com" required>
+            <label for="registerPassword">Password</label>
+            <input id="registerPassword" type="password" placeholder="Create a password" minlength="6" required>
+            <label for="confirmPassword">Confirm Password</label>
+            <input id="confirmPassword" type="password" placeholder="Enter password again" required>
+            <button class="auth-submit" id="registerButton" type="submit">Create My Account</button>
+          </form>
+
+          <form id="loginForm" style="display:none;">
+            <label for="loginEmail">Email Address</label>
+            <input id="loginEmail" type="email" placeholder="you@example.com" required>
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" placeholder="Your password" required>
+            <button class="forgot-password" type="button" onclick="resetPassword()">Forgot password?</button>
+            <button class="auth-submit" id="loginButton" type="submit">Sign In</button>
+          </form>
+          <p id="authMessage" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  
+    <section class="features" id="contact" style="padding-top:70px;padding-bottom:70px;">
+      <div class="section-heading"><span>WE'RE HERE TO HELP</span><h2>Contact ShopPilot</h2>
+        <p style="color:var(--muted);margin-top:12px;">Send a message, rate your experience, and tell us what you want added next.</p>
+      </div>
+      <div class="auth-card" style="max-width:650px;margin:auto;">
+        <form id="contactForm">
+          <label for="contactName">Your name</label><input id="contactName" type="text" maxlength="100" placeholder="Your name" required>
+          <label for="contactEmail">Your email</label><input id="contactEmail" type="email" maxlength="254" placeholder="you@example.com" required>
+          <label for="contactSubject">Subject</label><input id="contactSubject" type="text" maxlength="120" placeholder="How can we help?" required>
+          <label for="contactDetails">Your message</label><textarea id="contactDetails" rows="4" maxlength="3000" placeholder="Write your message..." required style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;font:inherit;resize:vertical;"></textarea>
+          <label for="contactRating">Rate your ShopPilot experience</label><select id="contactRating" style="width:100%;padding:12px;border-radius:9px;background:#0b1220;color:white;border:1px solid #263750;"><option value="">Choose a rating (optional)</option><option value="5">★★★★★ — Excellent</option><option value="4">★★★★ — Good</option><option value="3">★★★ — Average</option><option value="2">★★ — Needs improvement</option><option value="1">★ — Poor</option></select>
+          <label for="contactFeatures">What features would you like us to add?</label><textarea id="contactFeatures" rows="3" maxlength="1000" placeholder="Suggest features you'd find useful (optional)" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;font:inherit;resize:vertical;"></textarea>
+          <input id="contactWebsite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;">
+          <button class="auth-submit" id="contactSubmit" type="submit">Send Message</button><p id="contactMessage" aria-live="polite" style="color:var(--muted);text-align:center;font-size:12px;margin-top:12px;"></p>
+        </form>
+      </div>
+    </section>
+    <section class="auth-section" id="reportProblem" style="padding-top:65px;">
+      <div class="auth-container">
+        <div class="auth-heading"><span class="auth-tag">HELP US IMPROVE</span><h2>Report a Problem</h2><p>Tell us what went wrong and how we can help.</p></div>
+        <div class="auth-card">
+          <form id="publicProblemForm">
+            <label for="publicProblemName">Your name</label><input id="publicProblemName" type="text" maxlength="100" placeholder="Your name" required>
+            <label for="publicProblemEmail">Your email</label><input id="publicProblemEmail" type="email" placeholder="you@example.com" required>
+            <label for="publicProblemSubject">What is the problem?</label><input id="publicProblemSubject" type="text" maxlength="120" placeholder="Brief problem title" required>
+            <label for="publicProblemDetails">Describe the issue</label><textarea id="publicProblemDetails" rows="5" maxlength="3000" placeholder="What happened? Which page or feature were you using?" required style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;font:inherit;resize:vertical;"></textarea>
+            <input id="publicProblemWebsite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;">
+            <button class="auth-submit" id="publicProblemSubmit" type="submit">Send Problem Report</button><p id="publicProblemMessage" aria-live="polite" style="color:var(--muted);text-align:center;font-size:12px;margin-top:12px;"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+    <footer class="footer">© 2026 ShopPilot. Manage • Grow • Succeed.</footer>
+
+  <script>
+    function openAuth(mode) {
+      document.getElementById("authSection").scrollIntoView({behavior:"smooth"});
+      switchAuth(mode);
+    }
+
+    function scrollToSection(event, id) {
+      if (event) event.preventDefault();
+      const section = document.getElementById(id);
+      if (section) section.scrollIntoView({behavior:"smooth", block:"start"});
+    }
+    function scrollHome(event) {
+      if (event) event.preventDefault();
+      window.scrollTo({top:0, behavior:"smooth"});
+    }
+    document.getElementById("publicProblemForm").addEventListener("submit", function(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      submitShopPilotMessage({
+        category: "problem", name: document.getElementById("publicProblemName").value.trim(),
+        email: document.getElementById("publicProblemEmail").value.trim(),
+        subject: document.getElementById("publicProblemSubject").value.trim(),
+        details: document.getElementById("publicProblemDetails").value.trim(),
+        page: "Public homepage", website: document.getElementById("publicProblemWebsite").value
+      }, form, document.getElementById("publicProblemSubmit"), document.getElementById("publicProblemMessage"), "Send Problem Report");
+    });
+    document.getElementById("contactForm").addEventListener("submit", function(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      submitShopPilotMessage({
+        category: "contact", name: document.getElementById("contactName").value.trim(),
+        email: document.getElementById("contactEmail").value.trim(),
+        subject: document.getElementById("contactSubject").value.trim(),
+        details: document.getElementById("contactDetails").value.trim(),
+        rating: document.getElementById("contactRating").value,
+        preferredFeatures: document.getElementById("contactFeatures").value.trim(),
+        page: "Public contact form", website: document.getElementById("contactWebsite").value
+      }, form, document.getElementById("contactSubmit"), document.getElementById("contactMessage"), "Send Message");
+    });
+
+
+    async function submitShopPilotMessage(report, form, button, message, defaultButtonText) {
+      button.disabled = true;
+      button.textContent = "Submitting…";
+      message.textContent = "Connecting securely…";
+      try {
+        const response = await fetch(WORKER_URL + "/support/report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(report)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Submission failed. Please try again.");
+        message.textContent = result.emailSent
+          ? "✓ Message sent successfully. Thank you!"
+          : "✓ Message saved. Thank you!";
+        form.reset();
+      } catch (error) {
+        message.textContent = error.message || "Submission failed. Please try again.";
+      } finally {
+        button.disabled = false;
+        button.textContent = defaultButtonText;
+      }
+    }
+
+    function switchAuth(mode) {
+      const isRegister = mode === "register";
+      document.getElementById("registerForm").style.display = isRegister ? "block" : "none";
+      document.getElementById("loginForm").style.display = isRegister ? "none" : "block";
+      document.getElementById("registerTab").classList.toggle("active",isRegister);
+      document.getElementById("loginTab").classList.toggle("active",!isRegister);
+      document.getElementById("authTitle").textContent = isRegister ? "Create your ShopPilot account" : "Welcome back";
+      document.getElementById("authDescription").textContent = isRegister
+        ? "Join ShopPilot and manage your shop smarter."
+        : "Sign in to access your business dashboard.";
+      document.getElementById("authMessage").textContent = "";
+    }
+
+    function setAuthMessage(message) {
+      document.getElementById("authMessage").textContent = message;
+    }
+
+    function readableAuthError(error) {
+      if (error && error.code === "auth/unauthorized-domain") {
+        return "Firebase has not authorized this Google Apps Script domain. In Firebase Console, open Authentication → Settings → Authorized domains and add script.google.com and script.googleusercontent.com, then reload ShopPilot.";
+      }
+      return error && error.message ? error.message : "Sign-in failed. Please try again.";
+    }
+
+    // CREATE ACCOUNT
+    document.getElementById("registerForm").addEventListener("submit",async function(event) {
+      event.preventDefault();
+
+      const shopName = document.getElementById("shopName").value.trim();
+      const phone = document.getElementById("registerPhone").value.trim();
+      const email = document.getElementById("registerEmail").value.trim();
+      const password = document.getElementById("registerPassword").value;
+      const confirmPassword = document.getElementById("confirmPassword").value;
+      const button = document.getElementById("registerButton");
+
+      if (!shopName) { setAuthMessage("Please enter your business name."); return; }
+      if (!phone) { setAuthMessage("Please enter your phone number."); return; }
+      if (password !== confirmPassword) { setAuthMessage("Passwords do not match."); return; }
+      if (password.length < 6) { setAuthMessage("Password must be at least 6 characters."); return; }
+
+      button.disabled = true;
+      button.textContent = "Creating account...";
+
+      try {
+        await authPersistence;
+
+        const result = await auth.createUserWithEmailAndPassword(email,password);
+        await result.user.updateProfile({displayName:shopName});
+        localStorage.setItem("shoppilot_registration_phone_" + result.user.uid, phone);
+        await result.user.sendEmailVerification();
+        await auth.signOut();
+
+        document.getElementById("registerForm").reset();
+        switchAuth("login");
+        document.getElementById("loginEmail").value = email;
+        setAuthMessage("Account created! Check your email and verify your address before signing in.");
+
+      } catch(error) {
+        console.error("Registration error:",error);
+        setAuthMessage(readableAuthError(error));
+      } finally {
+        button.disabled = false;
+        button.textContent = "Create My Account";
+      }
+    });
+
+    // SIGN IN AND PREPARE THE PRIVATE SHOP
+    document.getElementById("loginForm").addEventListener("submit",async function(event) {
+      event.preventDefault();
+
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const button = document.getElementById("loginButton");
+
+      button.disabled = true;
+      button.textContent = "Signing in...";
+
+      try {
+        await authPersistence;
+
+        const credential = await auth.signInWithEmailAndPassword(email,password);
+        const user = credential.user;
+
+        if (!user.emailVerified) {
+          await auth.signOut();
+          throw new Error("Please verify your email address before signing in.");
+        }
+
+        setAuthMessage("Verifying your account...");
+        const idToken = await user.getIdToken(true);
+
+        const verificationResponse = await fetch(WORKER_URL + "/auth/verify", {
+          method:"POST",
+          headers:{"Authorization":"Bearer " + idToken}
+        });
+        const verification = await verificationResponse.json();
+
+        if (!verificationResponse.ok || !verification.authenticated) {
+          await auth.signOut();
+          throw new Error(verification.error || "Account verification failed.");
+        }
+
+        setAuthMessage("Preparing your private shop...");
+        const shopResponse = await fetch(WORKER_URL + "/shop/create", {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer " + idToken
+          },
+          body:JSON.stringify({shopName:user.displayName || "My Shop", phone:localStorage.getItem("shoppilot_registration_phone_" + user.uid) || ""})
+        });
+        const shopResult = await shopResponse.json();
+
+        if (!shopResponse.ok || !shopResult.success) {
+          throw new Error(shopResult.error || "Could not prepare your private shop.");
+        }
+
+     setAuthMessage("Your shop is ready. Opening your dashboard...");
+        window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
+        
+      } catch(error) {
+        console.error("Login error:",error);
+        setAuthMessage(readableAuthError(error));
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign In";
+      }
+    });
+
+    // PASSWORD RESET
+    async function resetPassword() {
+      const email = document.getElementById("loginEmail").value.trim();
+      if (!email) { setAuthMessage("Enter your email address first."); return; }
+
+      try {
+        await auth.sendPasswordResetEmail(email);
+        setAuthMessage("Password reset instructions have been sent to your email.");
+      } catch(error) {
+        console.error("Password reset error:",error);
+        setAuthMessage(readableAuthError(error));
+      }
+    }
+
+    switchAuth("register");
+
+    // Keep the public homepage visible even when a Firebase session exists.
+    // Only the explicit Sign In flow above should open the dashboard.
+  </script>
+
+<script id="shoppilot-pwa">
+(()=>{
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
+ let promptEvent=null;
+ const wrap=document.createElement('div'); wrap.id='spInstallWrap';
+ const btn=document.createElement('button'); btn.id='spInstallBtn'; btn.type='button'; btn.textContent=standalone?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
+ const help=document.createElement('div'); help.id='spInstallHelp'; help.innerHTML='<button type="button" aria-label="Close">×</button><strong>Install ShopPilot</strong><br>On iPhone/iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.<br>On Android or Windows: use your browser’s Install option.';
+ help.querySelector('button').onclick=()=>help.style.display='none';
+ btn.onclick=async()=>{ if(standalone){help.style.display='block';return;} if(isIOS){help.style.display='block';return;} if(promptEvent){promptEvent.prompt(); const result=await promptEvent.userChoice; if(result&&result.outcome==='accepted') btn.textContent='✓ ShopPilot Installed'; promptEvent=null; return;} help.style.display='block'; };
+ wrap.append(btn,help); document.body.appendChild(wrap);
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
+ window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
+})();
+</script>
+</body>
+</html>
