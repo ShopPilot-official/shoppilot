@@ -221,7 +221,7 @@
 
 <style id="shoppilot-pwa-style">
 #spInstallWrap{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;gap:8px;align-items:center;font-family:Inter,Arial,sans-serif}
-#spInstallBtn{border:0;border-radius:999px;padding:12px 17px;background:linear-gradient(135deg,#06B6D4,#2563EB);color:#fff;font-weight:700;box-shadow:0 8px 24px #0004;cursor:pointer}
+#spInstallBtn{border:0;border-radius:999px;padding:12px 17px;background:linear-gradient(135deg,#06B6D4,#2563EB);color:#fff;font-weight:700;box-shadow:0 8px 24px #0004;cursor:pointer}#spInstallBtn:disabled{opacity:.75;cursor:default}#spInstallStatus{max-width:280px;color:#fff;font-size:12px;line-height:1.4;text-shadow:0 1px 4px #000}
 #spInstallHelp{display:none;max-width:290px;background:#101c30;color:#fff;border:1px solid #456;border-radius:12px;padding:14px;font-size:13px;line-height:1.5;box-shadow:0 8px 24px #0005}
 #spInstallHelp button{float:right;background:transparent;color:#fff;border:0;font-size:18px;cursor:pointer}
 @media(max-width:600px){#spInstallWrap{right:12px;bottom:12px}#spInstallBtn{padding:11px 14px}}
@@ -573,20 +573,95 @@
     // Only the explicit Sign In flow above should open the dashboard.
   </script>
 
+<div id="spInstallWrap"><button id="spInstallBtn" type="button">⬇ Install ShopPilot</button><span id="spInstallStatus" role="status" aria-live="polite"></span></div>
 <script id="shoppilot-pwa">
 (()=>{
- const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
- let promptEvent=null;
- const wrap=document.createElement('div'); wrap.id='spInstallWrap';
- const btn=document.createElement('button'); btn.id='spInstallBtn'; btn.type='button'; btn.textContent=standalone?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
- const help=document.createElement('div'); help.id='spInstallHelp'; help.innerHTML='<button type="button" aria-label="Close">×</button><strong>Install ShopPilot</strong><br>On iPhone/iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.<br>On Android or Windows: use your browser’s Install option.';
- help.querySelector('button').onclick=()=>help.style.display='none';
- btn.onclick=async()=>{ if(standalone){help.style.display='block';return;} if(isIOS){help.style.display='block';return;} if(promptEvent){promptEvent.prompt(); const result=await promptEvent.userChoice; if(result&&result.outcome==='accepted') btn.textContent='✓ ShopPilot Installed'; promptEvent=null; return;} help.style.display='block'; };
- wrap.append(btn,help); document.body.appendChild(wrap);
- window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
- window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;});
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
+  let installPrompt = null;
+  let installButton = null;
+  let installStatus = null;
+  let isInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  // Capture this as early as possible. Chrome only provides it when the
+  // site meets its installability checks and the browser chooses to offer it.
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installPrompt = event;
+    if (installButton) {
+      installButton.disabled = false;
+      installButton.textContent = '⬇ Install ShopPilot';
+      installStatus.textContent = 'Ready to install.';
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    isInstalled = true;
+    installPrompt = null;
+    if (installButton) {
+      installButton.disabled = true;
+      installButton.textContent = '✓ ShopPilot Installed';
+      installStatus.textContent = 'ShopPilot is installed on this device.';
+    }
+  });
+
+  function setupInstallButton() {
+    const wrap = document.getElementById('spInstallWrap');
+    if (!wrap) return;
+    installButton = document.getElementById('spInstallBtn');
+    installStatus = document.getElementById('spInstallStatus');
+
+    if (isInstalled) {
+      installButton.disabled = true;
+      installButton.textContent = '✓ ShopPilot Installed';
+      installStatus.textContent = 'ShopPilot is installed on this device.';
+    } else if (installPrompt) {
+      installButton.disabled = false;
+      installButton.textContent = '⬇ Install ShopPilot';
+      installStatus.textContent = 'Ready to install.';
+    } else {
+      installButton.disabled = false;
+      installButton.textContent = '⬇ Install ShopPilot';
+      installStatus.textContent = 'Checking whether this browser can install ShopPilot…';
+    }
+
+    installButton.addEventListener('click', async () => {
+      if (isInstalled) return;
+      if (!installPrompt) {
+        installStatus.textContent = 'This browser has not made its native install prompt available. ShopPilot cannot force an installation.';
+        return;
+      }
+      const prompt = installPrompt;
+      installPrompt = null;
+      installButton.disabled = true;
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installButton.textContent = '✓ Installing ShopPilot…';
+          installStatus.textContent = 'Complete the confirmation shown by your browser.';
+        } else {
+          installButton.disabled = false;
+          installStatus.textContent = 'Installation was cancelled.';
+        }
+      } catch (error) {
+        installButton.disabled = false;
+        installStatus.textContent = 'The browser could not start installation. Please try again later.';
+        console.warn('ShopPilot install prompt:', error);
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupInstallButton, { once: true });
+  } else {
+    setupInstallButton();
+  }
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js')
+        .catch(error => console.warn('ShopPilot service worker:', error));
+    });
+  }
 })();
 </script>
 </body>
