@@ -1,4 +1,4 @@
-const CACHE_NAME = "shoppilot-offline-v4";
+const CACHE_NAME = "shoppilot-offline-v5";
 
 const APP_FILES = [
   "./",
