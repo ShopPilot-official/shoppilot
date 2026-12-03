@@ -203,6 +203,7 @@
     }
 
     const auth = firebase.auth();
+    let loginInProgress = false;
 
     // Persist the Firebase session across refreshes and browser restarts.
     // Login and registration await this before using Firebase Authentication.
@@ -500,6 +501,7 @@
 
       button.disabled = true;
       button.textContent = "Signing in...";
+      loginInProgress = true;
 
       try {
         await authPersistence;
@@ -548,8 +550,28 @@
         console.error("Login error:",error);
         setAuthMessage(readableAuthError(error));
       } finally {
+        loginInProgress = false;
         button.disabled = false;
         button.textContent = "Sign In";
+      }
+    });
+
+    // Restore an existing login when the installed app is reopened.
+    auth.onAuthStateChanged(async user => {
+      if (!user || loginInProgress || !user.emailVerified) return;
+      try {
+        await authPersistence;
+        const idToken = await user.getIdToken();
+        const response = await fetch(WORKER_URL + "/auth/verify", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + idToken }
+        });
+        const result = await response.json();
+        if (response.ok && result.authenticated && !loginInProgress) {
+          window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
+        }
+      } catch (error) {
+        console.warn("Could not restore ShopPilot login:", error);
       }
     });
 
@@ -569,8 +591,7 @@
 
     switchAuth("register");
 
-    // Keep the public homepage visible even when a Firebase session exists.
-    // Only the explicit Sign In flow above should open the dashboard.
+    // Existing verified sessions automatically reopen the dashboard.
   </script>
 
 <div id="spInstallWrap"><button id="spInstallBtn" type="button">⬇ Install ShopPilot</button><span id="spInstallStatus" role="status" aria-live="polite"></span></div>
