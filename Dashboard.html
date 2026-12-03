@@ -89,7 +89,7 @@
     @keyframes shopPilotProgress { 0% { transform:translateX(-110%); } 100% { transform:translateX(310%); } }
     #shopPilotBoot { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:18px; background:var(--bg); transition:opacity .35s ease, visibility .35s ease; }
     #shopPilotBoot.hide { opacity:0; visibility:hidden; }
-    .boot-mark { width:62px; height:62px; display:grid; place-items:center; border-radius:19px; color:white; font-size:29px; font-weight:800; background:linear-gradient(135deg,#06B6D4,#3B82F6 58%,#8B5CF6); box-shadow:0 12px 36px rgba(59,130,246,.3); animation:bootFloat 2s ease-in-out infinite; }
+    .boot-mark { width:76px; height:76px; display:block; object-fit:contain; border-radius:18px; filter:drop-shadow(0 12px 24px rgba(8,18,38,.24)); animation:bootFloat 2s ease-in-out infinite; }
     .boot-ring { width:22px; height:22px; border:2px solid var(--border); border-top-color:var(--cyan); border-right-color:var(--blue); border-radius:50%; animation:spin .75s linear infinite; }
     .boot-caption { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; }
     .boot-detail { color:var(--muted); opacity:.72; font-size:12px; letter-spacing:.15px; margin-top:-12px; }
@@ -687,7 +687,7 @@
 <body>
 <div id="shopPilotProgress" role="progressbar" aria-label="Loading ShopPilot data" aria-valuetext="Loading"></div>
 <div id="shopPilotBoot" role="status" aria-live="polite">
-  <div class="boot-mark">S</div>
+  <img class="boot-mark" src="./shoppilot-icon.svg?v=2" alt="ShopPilot" width="76" height="76">
   <div class="boot-ring" aria-hidden="true"></div>
   <div class="boot-caption">Preparing your workspace</div>
   <div class="boot-detail" aria-hidden="true">Getting your shop ready</div>
