@@ -1703,20 +1703,34 @@ async function spApplyPendingDashboard(uid, original, queue) {
   return original;
 }
 
+function spIsNetworkFailure(error) {
+  return !navigator.onLine || error instanceof TypeError ||
+    [502, 503, 504].includes(Number(error && error.status));
+}
+
 async function apiCall(path, payload = {}) {
   setShopPilotRequestLoading(true);
   try {
     const token = await getValidIdToken();
-    const uid = spUidFromToken(token);
+    const uid = spUidFromToken(token || fallbackToken);
     if (SP_READ_PATHS.has(path)) {
+      if (!navigator.onLine) {
+        const cached = await spGetCached(uid, path);
+        if (!cached) throw new Error("This information has not been saved on this device yet. Connect once to load it.");
+        const queue = await spGetQueue(uid);
+        const offlineResult = spApplyPending(path, cached.result, queue);
+        if (path === "/dashboard/data") await spApplyPendingDashboard(uid, offlineResult, queue);
+        offlineResult.offline = true;
+        return offlineResult;
+      }
       try {
         const result = await spSend(path, payload, spRequestId());
         await spPutCached(uid, path, result);
         return result;
       } catch (error) {
-        if (error.status && error.status !== 502 && error.status !== 503) throw error;
+        if (!spIsNetworkFailure(error)) throw error;
         const cached = await spGetCached(uid, path);
-        if (!cached) throw new Error("This information has not been saved on this device yet. Connect to the internet and reload.");
+        if (!cached) throw new Error("This information has not been saved on this device yet. Connect once to load it.");
         const queue = await spGetQueue(uid);
         const offlineResult = spApplyPending(path, cached.result, queue);
         if (path === "/dashboard/data") await spApplyPendingDashboard(uid, offlineResult, queue);
@@ -1726,10 +1740,11 @@ async function apiCall(path, payload = {}) {
     }
     if (!SP_WRITE_PATHS.has(path)) throw new Error("This action is not available offline.");
     const requestId = spRequestId();
+    if (!navigator.onLine) return await spQueueWrite(uid, path, payload, requestId);
     try {
       return await spSend(path, payload, requestId);
     } catch (error) {
-      if (error.status && error.status !== 502 && error.status !== 503) throw error;
+      if (!spIsNetworkFailure(error)) throw error;
       return await spQueueWrite(uid, path, payload, requestId);
     }
   } finally {
@@ -2990,22 +3005,50 @@ async function loadDashboardChart() {
 async function startShopPilotDashboard() {
   try {
     await authPersistence;
+    const firebaseUser = await waitForFirebaseUser();
     const token = await getValidIdToken();
-    if (!token) {
-      window.location.replace(SHOPPILOT_HOME_URL);
+    const uid = spUidFromToken(token || fallbackToken) || firebaseUser?.uid || "";
+
+    if (!firebaseUser || !firebaseUser.emailVerified || !uid) {
+      if (navigator.onLine) window.location.replace(SHOPPILOT_HOME_URL);
+      else throw new Error("Connect to the internet and open ShopPilot once to prepare offline access.");
       return;
     }
-    const verificationResponse = await fetch(WORKER_BASE + "/auth/verify", {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + token }
-    });
-    const verification = await verificationResponse.json();
-    if (!verificationResponse.ok || !verification.authenticated) {
-      clearTokenEverywhere();
-      try { await auth.signOut(); } catch (e) {}
-      window.location.replace(SHOPPILOT_HOME_URL);
-      return;
+
+    let verifiedOnline = false;
+    if (navigator.onLine && token) {
+      try {
+        const verificationResponse = await fetch(WORKER_BASE + "/auth/verify", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + token }
+        });
+        const verification = await verificationResponse.json();
+        if (verificationResponse.ok && verification.authenticated) {
+          verifiedOnline = true;
+          try { localStorage.setItem("shoppilot_verified_uid_v1", uid); } catch (_) {}
+        } else {
+          clearTokenEverywhere();
+          try { await auth.signOut(); } catch (e) {}
+          window.location.replace(SHOPPILOT_HOME_URL);
+          return;
+        }
+      } catch (error) {
+        if (navigator.onLine && !(error instanceof TypeError)) throw error;
+      }
     }
+
+    if (!verifiedOnline) {
+      let previouslyVerified = "";
+      try { previouslyVerified = localStorage.getItem("shoppilot_verified_uid_v1") || ""; } catch (_) {}
+      const requiredCaches = ["/settings/data", "/dashboard/data", "/products/data"];
+      const cacheChecks = await Promise.all(requiredCaches.map(path => spGetCached(uid, path)));
+      if (previouslyVerified !== uid || cacheChecks.some(item => !item)) {
+        throw new Error("Offline access isn't ready on this device yet. Connect to the internet, open each shop section once, then try again.");
+      }
+      const status = document.getElementById("spOfflineStatus");
+      if (status) { status.style.display = "block"; status.textContent = "📴 Offline mode — using this device's last saved shop data."; }
+    }
+
     applyTheme(document.documentElement.getAttribute("data-theme"));
     await loadSettings();
 
@@ -3015,6 +3058,15 @@ async function startShopPilotDashboard() {
     await loadDashboardData();
     loadDashboardChart();
     await loadProducts();
+  } catch (error) {
+    console.warn("ShopPilot startup:", error);
+    const status = document.getElementById("spOfflineStatus");
+    if (status) { status.style.display = "block"; status.textContent = error.message || "ShopPilot could not start. Please reconnect and try again."; }
+    if (navigator.onLine) {
+      // Do not send users back to login for a temporary server/network outage.
+      const boot = document.getElementById("shopPilotBoot");
+      if (boot) boot.classList.add("hide");
+    }
   } finally {
     const boot = document.getElementById("shopPilotBoot");
     if (boot) {
