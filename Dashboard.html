@@ -1591,16 +1591,35 @@ function spApplyPending(path, original, queue) {
     return result;
   }
   if (path === "/expenses/data" && Array.isArray(result.data.expenses)) {
-    const expenses=result.data.expenses;
-    pending.forEach(op=>{ const p=op.payload||{}; if(op.path==="/expenses/add") expenses.push({rowNumber:-Math.floor(op.createdAt/10),date:new Date(op.createdAt).toISOString(),category:p.category,description:p.description,amount:Number(p.amount||0),paymentMethod:p.paymentMethod,offlinePending:true}); else if(op.path==="/expenses/delete"){const i=expenses.findIndex(x=>Number(x.rowNumber)===Number(p.rowNumber));if(i>=0)expenses.splice(i,1);} });
-    result.data.totalExpenses=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
-    return result;
-  }
-  if (path === "/expenses/data" && Array.isArray(result.data.expenses)) {
+    const expenses = result.data.expenses;
     pending.forEach(op => {
-      const p=op.payload||{};
-      if(op.path==="/expenses/edit") { const found=result.data.expenses.find(x=>Number(x.rowNumber)===Number(p.rowNumber)); if(found) Object.assign(found,{category:p.category,description:p.description,amount:Number(p.amount),paymentMethod:p.paymentMethod,offlinePending:true}); }
+      const p = op.payload || {};
+      if (op.path === "/expenses/add") {
+        expenses.push({
+          rowNumber: -Math.floor(op.createdAt / 10),
+          date: p.date || new Date(op.createdAt).toISOString(),
+          category: p.category,
+          description: p.description,
+          amount: Number(p.amount || 0),
+          paymentMethod: p.paymentMethod,
+          offlinePending: true
+        });
+      } else if (op.path === "/expenses/edit") {
+        const found = expenses.find(x => Number(x.rowNumber) === Number(p.rowNumber));
+        if (found) Object.assign(found, {
+          category: p.category,
+          description: p.description,
+          amount: Number(p.amount || 0),
+          paymentMethod: p.paymentMethod,
+          offlinePending: true
+        });
+      } else if (op.path === "/expenses/delete") {
+        const i = expenses.findIndex(x => Number(x.rowNumber) === Number(p.rowNumber));
+        if (i >= 0) expenses.splice(i, 1);
+      }
     });
+    result.data.totalExpenses = expenses.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    return result;
   }
   if (path === "/accounts/data") {
     if (!Array.isArray(result.data.entries)) result.data.entries=[];
@@ -1632,6 +1651,42 @@ async function spSend(path, payload, requestId) {
   return result;
 }
 
+async function spApplyPendingDashboard(uid, original, queue) {
+  const [salesCache, expensesCache, productsCache] = await Promise.all([
+    spGetCached(uid, "/sales/data"),
+    spGetCached(uid, "/expenses/data"),
+    spGetCached(uid, "/products/data")
+  ]);
+  if (!salesCache?.result?.data || !expensesCache?.result?.data || !productsCache?.result?.data) return original;
+
+  const salesResult = spApplyPending("/sales/data", salesCache.result, queue);
+  const expensesResult = spApplyPending("/expenses/data", expensesCache.result, queue);
+  const productsResult = spApplyPending("/products/data", productsCache.result, queue);
+  const salesData = salesResult.data || {};
+  const expensesData = expensesResult.data || {};
+  const productsData = productsResult.data || {};
+  const products = Array.isArray(productsData) ? productsData : (productsData.products || []);
+  const productBySku = new Map(products.map(p => [String(p.sku), p]));
+
+  let grossProfit = Number(salesData.totalGrossProfit || 0);
+  (queue || []).filter(op => op.path === "/sales/add").forEach(op => {
+    (op.payload?.items || []).forEach(item => {
+      const product = productBySku.get(String(item.sku));
+      const cost = Number(product?.costPrice ?? item.costPrice ?? item.cost ?? 0);
+      grossProfit += (Number(item.price || 0) - cost) * Number(item.quantity || 0);
+    });
+  });
+
+  const data = original?.data;
+  if (!data) return original;
+  data.revenue = Number(salesData.totalSales || 0);
+  data.grossProfit = grossProfit;
+  data.expenses = Number(expensesData.totalExpenses || 0);
+  data.totalProducts = products.length;
+  data.netResult = data.grossProfit - data.expenses;
+  return original;
+}
+
 async function apiCall(path, payload = {}) {
   setShopPilotRequestLoading(true);
   try {
@@ -1648,6 +1703,7 @@ async function apiCall(path, payload = {}) {
         if (!cached) throw new Error("This information has not been saved on this device yet. Connect to the internet and reload.");
         const queue = await spGetQueue(uid);
         const offlineResult = spApplyPending(path, cached.result, queue);
+        if (path === "/dashboard/data") await spApplyPendingDashboard(uid, offlineResult, queue);
         offlineResult.offline = true;
         return offlineResult;
       }
@@ -3034,87 +3090,6 @@ window.addEventListener("load", function() {
 })();
 </script>
   
-<script>
-// SHOPPILOT LOCAL-FIRST STORAGE
-const SP_LOCAL_DB = "ShopPilotLocalFirst";
-const SP_LOCAL_STORE = "records";
-const SP_QUEUE_STORE = "syncQueue";
-
-function openLocalDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(SP_LOCAL_DB, 1);
-
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(SP_LOCAL_STORE))
-        db.createObjectStore(SP_LOCAL_STORE, { keyPath: "key" });
-      if (!db.objectStoreNames.contains(SP_QUEUE_STORE))
-        db.createObjectStore(SP_QUEUE_STORE, {
-          keyPath: "id",
-          autoIncrement: true
-        });
-    };
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function SP_saveLocal(key, data) {
-  const db = await openLocalDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SP_LOCAL_STORE, "readwrite");
-    tx.objectStore(SP_LOCAL_STORE).put({
-      key,
-      data,
-      updatedAt: Date.now()
-    });
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function SP_getLocal(key) {
-  const db = await openLocalDB();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(SP_LOCAL_STORE)
-      .objectStore(SP_LOCAL_STORE).get(key);
-    request.onsuccess = () => resolve(request.result?.data ?? null);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function SP_queueChange(path, payload) {
-  const db = await openLocalDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SP_QUEUE_STORE, "readwrite");
-    tx.objectStore(SP_QUEUE_STORE).add({
-      requestId: crypto.randomUUID(),
-      path,
-      payload,
-      createdAt: Date.now()
-    });
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function SP_pendingCount() {
-  const db = await openLocalDB();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(SP_QUEUE_STORE)
-      .objectStore(SP_QUEUE_STORE).count();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-window.addEventListener("online", () => {
-  if (typeof flushShopPilotOutbox === "function") {
-    flushShopPilotOutbox();
-  }
-});
-</script>
 
 </body>
 </html>
