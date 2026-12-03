@@ -3,7 +3,7 @@
   "name": "ShopPilot",
   "short_name": "ShopPilot",
   "description": "Shop management for inventory, sales and expenses.",
-  "start_url": "/shoppilot/",
+  "start_url": "/shoppilot/Dashboard.html",
   "scope": "/shoppilot/",
   "display": "standalone",
   "background_color": "#070D19",
