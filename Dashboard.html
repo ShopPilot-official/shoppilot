@@ -1752,43 +1752,136 @@ async function apiCall(path, payload = {}) {
   }
 }
 
+let spSyncRunning = false;
+let spSyncError = "";
+let spSyncErrorPermanent = false;
+
+function spSetQueueItemState(id, state, message) {
+  return spStore("outbox", "readwrite", store => store.get(id)).then(item => {
+    if (!item) return;
+    item.state = state;
+    item.lastError = message || "";
+    item.lastAttemptAt = Date.now();
+    return spStore("outbox", "readwrite", store => store.put(item));
+  });
+}
+
 async function spUpdateOfflineStatus() {
   const el = document.getElementById("spOfflineStatus");
   if (!el || !window.indexedDB) return;
   try {
-    const token = await getValidIdToken(); const uid = spUidFromToken(token);
+    const token = await getValidIdToken();
+    const uid = spUidFromToken(token || fallbackToken);
     const queue = uid ? await spGetQueue(uid) : [];
+    const pending = queue.filter(item => item.state !== "failed");
+    const failed = queue.filter(item => item.state === "failed");
+    el.replaceChildren();
+
     if (queue.length) {
-      el.style.display = "block";
-      el.textContent = (navigator.onLine ? "⏳ " : "📴 ") + queue.length + " change" + (queue.length===1?"":"s") + " saved on this device — waiting to sync. Summary totals may be from your last sync.";
+      el.style.display = "flex";
+      el.style.alignItems = "center";
+      el.style.justifyContent = "center";
+      el.style.gap = "10px";
+      el.style.flexWrap = "wrap";
+      const message = document.createElement("span");
+      if (!navigator.onLine) {
+        message.textContent = queue.length + " change" + (queue.length === 1 ? "" : "s") + " saved on this device. Waiting for internet.";
+      } else if (failed.length) {
+        const reason = failed[0].lastError || "The server rejected this change.";
+        message.textContent = failed.length + " change" + (failed.length === 1 ? "" : "s") + " need attention: " + reason;
+      } else if (spSyncError) {
+        message.textContent = queue.length + " change" + (queue.length === 1 ? "" : "s") + " waiting to sync. " + spSyncError;
+      } else {
+        message.textContent = "Syncing " + pending.length + " saved change" + (pending.length === 1 ? "" : "s") + "…";
+      }
+      el.appendChild(message);
+
+      if (navigator.onLine) {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Retry sync";
+        retry.style.cssText = "border:0;border-radius:7px;padding:6px 10px;background:#fff;color:#17243a;font:700 11px system-ui;cursor:pointer;";
+        retry.addEventListener("click", () => retryShopPilotSync());
+        el.appendChild(retry);
+      }
     } else if (!navigator.onLine) {
-      el.style.display = "block"; el.textContent = "📴 Offline mode — showing the latest saved shop data.";
+      el.style.display = "block";
+      el.textContent = "📴 Offline mode — showing the latest saved shop data.";
     } else {
       el.style.display = "none";
     }
-  } catch (_) {}
+  } catch (error) {
+    console.warn("Could not update ShopPilot sync status:", error);
+  }
+}
+
+async function retryShopPilotSync() {
+  if (!navigator.onLine || spSyncRunning) return;
+  try {
+    const token = await getValidIdToken();
+    const uid = spUidFromToken(token || fallbackToken);
+    if (!uid) {
+      spSyncError = "Sign in again to sync saved changes.";
+      await spUpdateOfflineStatus();
+      return;
+    }
+    const queue = await spGetQueue(uid);
+    for (const item of queue) {
+      if (item.state === "failed") await spSetQueueItemState(item.id, "pending", "");
+    }
+    spSyncError = "";
+    spSyncErrorPermanent = false;
+    await flushShopPilotOutbox();
+  } catch (error) {
+    spSyncError = error.message || "Could not retry syncing.";
+    await spUpdateOfflineStatus();
+  }
 }
 
 async function flushShopPilotOutbox() {
   if (spSyncRunning || !navigator.onLine || !window.indexedDB) return;
-  const token = await getValidIdToken(); const uid = spUidFromToken(token);
-  if (!uid) return;
   spSyncRunning = true;
   try {
+    const token = await getValidIdToken();
+    const uid = spUidFromToken(token || fallbackToken);
+    if (!uid) {
+      spSyncError = "Sign in again to sync saved changes.";
+      return;
+    }
+
     const queue = await spGetQueue(uid);
     for (const item of queue) {
+      if (item.state === "failed") continue;
       try {
         await spSend(item.path, item.payload, item.id);
         await spDeleteQueueItem(item.id);
+        spSyncError = "";
+        spSyncErrorPermanent = false;
       } catch (error) {
+        const status = Number(error && error.status || 0);
+        const permanent = status >= 400 && status < 500 && ![408, 409, 429].includes(status);
+        const reason = error && error.message ? error.message : "The server could not save this change.";
+        spSyncError = reason;
+        spSyncErrorPermanent = permanent;
+        if (permanent) await spSetQueueItemState(item.id, "failed", reason);
         console.warn("ShopPilot sync paused:", error);
         break;
       }
     }
+
     const remaining = await spGetQueue(uid);
+    const active = remaining.filter(item => item.state !== "failed");
     if (!remaining.length) {
-      await spStore("responses", "readwrite", store => store.getAll()).then(async rows => {
-        const db=await spOpenDb(); await new Promise((resolve,reject)=>{const tx=db.transaction("responses","readwrite");const st=tx.objectStore("responses");(rows||[]).filter(x=>x.uid===uid).forEach(x=>st.delete(x.key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+      spSyncError = "";
+      spSyncErrorPermanent = false;
+      const rows = await spStore("responses", "readonly", store => store.getAll());
+      const db = await spOpenDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("responses", "readwrite");
+        const st = tx.objectStore("responses");
+        (rows || []).filter(x => x.uid === uid).forEach(x => st.delete(x.key));
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
       });
       if (typeof loadDashboardData === "function") { loadDashboardData(); loadDashboardChart(); }
       if (typeof loadProducts === "function") loadProducts();
@@ -1797,20 +1890,46 @@ async function flushShopPilotOutbox() {
       if (typeof loadReports === "function") loadReports();
       if (typeof loadAccounts === "function") loadAccounts();
       if (typeof loadSettings === "function") loadSettings();
+    } else if (!active.length && remaining.length) {
+      spSyncError = remaining[0].lastError || "Some saved changes need attention.";
     }
-  } finally { spSyncRunning = false; await spUpdateOfflineStatus(); }
+  } catch (error) {
+    spSyncError = error && error.message ? error.message : "Sync could not start. Check your connection and sign-in.";
+    console.warn("ShopPilot sync could not start:", error);
+  } finally {
+    spSyncRunning = false;
+    await spUpdateOfflineStatus();
+  }
 }
 
 function spInitOfflineLayer() {
   if (!document.getElementById("spOfflineStatus")) {
-    const el=document.createElement("div"); el.id="spOfflineStatus";
-    el.style.cssText="display:none;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 24px);padding:10px 15px;border-radius:12px;background:#17243a;color:#fff;font:600 12px/1.4 system-ui;text-align:center;box-shadow:0 8px 28px #0004;";
+    const el = document.createElement("div");
+    el.id = "spOfflineStatus";
+    el.style.cssText = "display:none;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 24px);width:max-content;padding:10px 15px;border-radius:12px;background:#17243a;color:#fff;font:600 12px/1.4 system-ui;text-align:center;box-shadow:0 8px 28px #0004;";
     document.body.appendChild(el);
   }
-  window.addEventListener("online", () => { spUpdateOfflineStatus(); flushShopPilotOutbox(); });
+  window.addEventListener("online", () => {
+    spSyncError = "";
+    spSyncErrorPermanent = false;
+    flushShopPilotOutbox();
+  });
   window.addEventListener("offline", spUpdateOfflineStatus);
-  if (auth && typeof auth.onAuthStateChanged === "function") auth.onAuthStateChanged(user => { if(user) flushShopPilotOutbox(); spUpdateOfflineStatus(); });
+  window.addEventListener("focus", () => { if (navigator.onLine) flushShopPilotOutbox(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine) flushShopPilotOutbox();
+  });
+  if (auth && typeof auth.onAuthStateChanged === "function") {
+    auth.onAuthStateChanged(user => {
+      if (user) flushShopPilotOutbox();
+      spUpdateOfflineStatus();
+    });
+  }
   spUpdateOfflineStatus();
+  if (navigator.onLine) flushShopPilotOutbox();
+  window.setInterval(() => {
+    if (navigator.onLine && !spSyncRunning && !spSyncErrorPermanent) flushShopPilotOutbox();
+  }, 30000);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", spInitOfflineLayer);
