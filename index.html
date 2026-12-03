@@ -556,20 +556,16 @@
       }
     });
 
-    // Restore an existing login when the installed app is reopened.
+    // Restore Firebase's locally persisted login on app reopen.
+    // The dashboard performs server verification; a temporary network failure
+    // on this page must not strand an already signed-in user at the login form.
     auth.onAuthStateChanged(async user => {
       if (!user || loginInProgress || !user.emailVerified) return;
       try {
         await authPersistence;
+        if (loginInProgress) return;
         const idToken = await user.getIdToken();
-        const response = await fetch(WORKER_URL + "/auth/verify", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + idToken }
-        });
-        const result = await response.json();
-        if (response.ok && result.authenticated && !loginInProgress) {
-          window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
-        }
+        window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
       } catch (error) {
         console.warn("Could not restore ShopPilot login:", error);
       }
