@@ -182,6 +182,27 @@
     .btn:focus-visible,.auth-submit:focus-visible,.auth-tabs button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
     @media(max-width:950px){.navbar{position:absolute}.hero{padding-top:150px}}
     @media(max-width:600px){.hero{min-height:650px;padding-top:145px}.hero h1{font-size:clamp(37px,10vw,48px)}.hero p{font-size:14px}.feature-card{min-height:0}.about{gap:35px}}
+
+    /* Keep the public page covered until Firebase restores the saved session. */
+    #spAuthRestoreSplash {
+      position:fixed; inset:0; z-index:100000; display:flex; align-items:center;
+      justify-content:center; flex-direction:column; gap:16px; background:#050d20;
+      color:#f8fafc; font-family:'Inter',sans-serif;
+      transition:opacity .22s ease, visibility .22s ease;
+    }
+    #spAuthRestoreSplash .sp-splash-logo { font-size:30px; font-weight:800; letter-spacing:-1.5px; }
+    #spAuthRestoreSplash .sp-splash-logo span { color:#00c8ff; }
+    #spAuthRestoreSplash .sp-splash-mark {
+      display:inline-flex; width:42px; height:42px; align-items:center; justify-content:center;
+      margin-right:8px; border-radius:12px; background:linear-gradient(135deg,#00c8ff,#087cff);
+    }
+    #spAuthRestoreSplash p { color:#a8bad4; font-size:13px; }
+    #spAuthRestoreSplash .sp-splash-spinner {
+      width:25px; height:25px; border:3px solid #263750; border-top-color:#00c8ff;
+      border-radius:50%; animation:spSplashSpin .8s linear infinite;
+    }
+    @keyframes spSplashSpin { to { transform:rotate(360deg); } }
+    #spAuthRestoreSplash.sp-hidden { opacity:0; visibility:hidden; pointer-events:none; }
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -230,6 +251,11 @@
 </head>
 
 <body>
+  <div id="spAuthRestoreSplash" role="status" aria-live="polite">
+    <div class="sp-splash-logo"><span class="sp-splash-mark">▥</span>Shop<span>Pilot</span></div>
+    <div class="sp-splash-spinner" aria-hidden="true"></div>
+    <p>Checking your session...</p>
+  </div>
   <header class="navbar">
     <a href="#top" class="logo" onclick="scrollHome(event)">
       <span class="brand-icon">▥</span>
@@ -556,19 +582,40 @@
       }
     });
 
-    // Restore Firebase's locally persisted login on app reopen.
-    // The dashboard performs server verification; a temporary network failure
-    // on this page must not strand an already signed-in user at the login form.
-    auth.onAuthStateChanged(async user => {
-      if (!user || loginInProgress || !user.emailVerified) return;
+    // Resolve the saved Firebase session before revealing the public homepage.
+    // This prevents the login page flashing briefly for returning users.
+    let initialAuthCheckComplete = false;
+    const authRestoreSplash = document.getElementById("spAuthRestoreSplash");
+
+    function revealPublicHomepage() {
+      if (authRestoreSplash) authRestoreSplash.classList.add("sp-hidden");
+    }
+
+    auth.onAuthStateChanged(async () => {
+      if (initialAuthCheckComplete) return;
+
       try {
         await authPersistence;
-        if (loginInProgress) return;
-        const idToken = await user.getIdToken();
-        window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
       } catch (error) {
-        console.warn("Could not restore ShopPilot login:", error);
+        console.warn("ShopPilot auth persistence:", error);
       }
+
+      // Read currentUser after persistence settles; the first callback can
+      // arrive before Firebase has finished restoring the local session.
+      const restoredUser = auth.currentUser;
+      initialAuthCheckComplete = true;
+
+      if (restoredUser && restoredUser.emailVerified && !loginInProgress) {
+        try {
+          const idToken = await restoredUser.getIdToken();
+          window.location.replace(DASHBOARD_URL + "#token=" + encodeURIComponent(idToken));
+          return;
+        } catch (error) {
+          console.warn("Could not restore ShopPilot login:", error);
+        }
+      }
+
+      revealPublicHomepage();
     });
 
     // PASSWORD RESET
