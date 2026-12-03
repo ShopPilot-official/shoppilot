@@ -1437,13 +1437,29 @@ function clearTokenEverywhere() {
   try { window.location.hash = ""; } catch (e) {}
 }
 
+function waitForFirebaseUser() {
+  return new Promise(resolve => {
+    const unsubscribe = auth.onAuthStateChanged(user => {
+      unsubscribe();
+      resolve(user || null);
+    }, () => {
+      unsubscribe();
+      resolve(null);
+    });
+  });
+}
+
 async function getValidIdToken() {
-  if (auth.currentUser) {
-    try { return await auth.currentUser.getIdToken(); }
-    catch (error) { console.warn("Using saved ShopPilot session while offline.", error); }
+  const user = await waitForFirebaseUser();
+  if (!user) return "";
+  try {
+    const token = await user.getIdToken();
+    saveTokenEverywhere(token);
+    return token;
+  } catch (error) {
+    console.warn("Could not refresh ShopPilot login:", error);
+    return "";
   }
-  if (fallbackToken) return fallbackToken;
-  return "";
 }
 
 let shopPilotPendingRequests = 0;
