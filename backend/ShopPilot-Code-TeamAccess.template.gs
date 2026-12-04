@@ -1786,7 +1786,7 @@ function resolveShopContext_(user) {
 
 function enforceActionPermission_(context, action) {
   if (context.role === "owner") return;
-  if (action === "getAccessProfile") return;
+  if (action === "getAccessProfile" || action === "recordTeamPresence") return;
   const required = SP_ACTION_PERMISSION[action];
   // Default deny: any future or unclassified action is owner-only until
   // an explicit permission mapping is added and reviewed.
