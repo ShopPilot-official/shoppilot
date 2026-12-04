@@ -504,6 +504,24 @@
     }
     .products-table tbody tr:last-child td { border-bottom: none; }
     .products-table tbody tr:hover { background: var(--hover); }
+    /* Audit cells must override the generic products-table nowrap rule. */
+    .products-table.audit-table th,
+    .products-table.audit-table td {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      padding: 14px 16px;
+      vertical-align: top;
+    }
+    .products-table.audit-table td:nth-child(3),
+    .products-table.audit-table td:nth-child(4),
+    .products-table.audit-table td:nth-child(5) {
+      line-height: 1.5;
+    }
+    .products-table.audit-table td:nth-child(4) {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
 
     .badge, .stock-status {
       display: inline-block;
