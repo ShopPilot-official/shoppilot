@@ -1678,7 +1678,10 @@ const SP_WRITE_PATHS = new Set([
   "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add"
 ]);
-const SP_NETWORK_ONLY_PATHS = new Set(["/finance/export"]);
+const SP_NETWORK_ONLY_PATHS = new Set([
+  "/finance/export", "/credits/customer/add", "/credits/customer/update",
+  "/credits/sale/add", "/credits/payment/add"
+]);
 let spDbPromise = null;
 let spSyncRunning = false;
 
