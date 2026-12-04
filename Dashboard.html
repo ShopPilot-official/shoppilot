@@ -1475,6 +1475,11 @@
         <p id="teamMembersMessage" class="status-msg"></p>
       </div>
       <div class="panel">
+        <h3>Deactivated employees</h3>
+        <p class="muted">Employees listed here cannot access ShopPilot until reactivated.</p>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody id="inactiveTeamMembersBody"><tr><td colspan="4">Loading deactivated employees…</td></tr></tbody></table></div>
+      </div>
+      <div class="panel">
         <h3>Update employee permissions</h3>
         <form id="teamPermissionsForm" onsubmit="saveTeamPermissions(event)">
           <div><label for="teamPermissionEmail">Employee email</label><input id="teamPermissionEmail" type="email" required></div>
@@ -3259,18 +3264,27 @@ async function loadTeamMembers() {
     const response = await apiCall("/team/data");
     const members = response.data?.members || [];
     if (!table) return;
-    if (!members.length) {
-      table.innerHTML = '<tr><td colspan="4"><div class="empty-state">No team members invited yet.</div></td></tr>';
-      return;
-    }
-    table.innerHTML = members.map(member => {
+    const activeMembers = members.filter(member => String(member.status || "Invited").toLowerCase() !== "inactive");
+    const inactiveMembers = members.filter(member => String(member.status || "").toLowerCase() === "inactive");
+    table.innerHTML = activeMembers.length ? activeMembers.map(member => {
       const email = String(member.email || "");
       const encoded = encodeURIComponent(email);
       const status = String(member.status || "Invited");
-      const nextStatus = status.toLowerCase() === "inactive" ? "active" : "inactive";
-      const actionLabel = nextStatus === "active" ? "Reactivate" : "Deactivate";
-      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + '</td><td><button type="button" class="secondary-btn" data-team-status="' + nextStatus + '" data-team-email="' + encoded + '">' + actionLabel + '</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
-    }).join("");
+      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + '</td><td><button type="button" class="secondary-btn" data-team-status="inactive" data-team-email="' + encoded + '">Deactivate</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
+    }).join("") : '<tr><td colspan="4"><div class="empty-state">No active team members.</div></td></tr>';
+
+    const inactiveTable = document.getElementById("inactiveTeamMembersBody");
+    if (inactiveTable) {
+      inactiveTable.innerHTML = inactiveMembers.length ? inactiveMembers.map(member => {
+        const email = String(member.email || "");
+        const encoded = encodeURIComponent(email);
+        return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>Deactivated</td><td><button type="button" class="secondary-btn" data-team-status="active" data-team-email="' + encoded + '">Reactivate</button></td></tr>';
+      }).join("") : '<tr><td colspan="4"><div class="empty-state">No deactivated employees.</div></td></tr>';
+      inactiveTable.querySelectorAll("[data-team-status]").forEach(button => {
+        button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
+      });
+    }
+
     table.querySelectorAll("[data-team-status]").forEach(button => {
       button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
     });
