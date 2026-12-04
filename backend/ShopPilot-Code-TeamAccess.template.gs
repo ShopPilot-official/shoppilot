@@ -237,6 +237,10 @@ function doPost(e) {
         data = getTeamData_(context);
         break;
 
+      case "recordTeamPresence":
+        message = recordTeamPresence_(context).message;
+        break;
+
       case "inviteTeamMember":
         message = inviteTeamMember_(context, body, user).message;
         break;
@@ -1868,6 +1872,16 @@ function inviteTeamMember_(context, body, actor) {
     ? "Invitation created and email sent."
     : "Invitation created, but the email could not be sent. Share the sign-in link with the invited person.",
     emailSent: emailSent };
+}
+
+function recordTeamPresence_(context) {
+  if (context.role !== "employee" || !context.memberRow) throw new Error("Employee presence can only be recorded for an active team member.");
+  const sh = spTeamSheet_(context.ss, false);
+  if (!sh) throw new Error("Team membership was not found.");
+  const row = context.memberRow;
+  if (String(sh.getRange(row, 4).getValue() || "") !== "Active") throw new Error("Team access is not active.");
+  sh.getRange(row, 8).setValue(new Date());
+  return { success: true, message: "Presence updated." };
 }
 
 function updateTeamPermissions_(context, body) {
