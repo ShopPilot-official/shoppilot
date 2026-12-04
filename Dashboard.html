@@ -460,6 +460,17 @@
     .products-toolbar input { max-width: 260px; }
 
     .table-container { width: 100%; overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+    /* Keep the audit log readable without forcing horizontal scrolling on desktop. */
+    .audit-table-container { overflow-x: auto; }
+    .audit-table { width: 100%; min-width: 0; table-layout: fixed; }
+    .audit-table th, .audit-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+    .audit-table th:nth-child(1) { width: 17%; }
+    .audit-table th:nth-child(2) { width: 19%; }
+    .audit-table th:nth-child(3) { width: 17%; }
+    .audit-table th:nth-child(4) { width: 14%; }
+    .audit-table th:nth-child(5) { width: 33%; }
+    .audit-table td.audit-details { color: var(--muted); line-height: 1.45; }
+    @media (max-width: 760px) { .audit-table { min-width: 760px; table-layout: auto; } .audit-table th, .audit-table td { white-space: normal; } }
     .products-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .products-table th {
       text-align: left;
@@ -1365,7 +1376,7 @@
       <div class="panel">
         <h3>Activity & audit trail</h3>
         <div class="products-toolbar"><button class="secondary-btn" type="button" onclick="loadAuditTrail()">Refresh audit trail</button></div>
-        <div class="table-container"><table class="products-table"><thead><tr><th>Date & time</th><th>Team member</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody id="auditEventsBody"><tr><td colspan="5">Loading audit events…</td></tr></tbody></table></div>
+        <div class="table-container audit-table-container" id="auditTableContainer"><table class="products-table audit-table"><thead><tr><th>Date & time</th><th>Team member</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody id="auditEventsBody"><tr><td colspan="5">Loading audit events…</td></tr></tbody></table></div>
         <p class="panel-description">The app writes audit events but Google Sheets owners/editors may still alter the underlying sheet; this is not tamper-proof storage.</p>
         <p class="status-msg" id="auditMessage"></p>
       </div>
@@ -3809,20 +3820,50 @@ async function exportFinanceCsv() {
   } catch (error) { setMsg("financeMessage", error.message, true); }
 }
 
+function spAuditActionLabel(action) {
+  const raw = String(action || "").trim();
+  if (!raw) return "Activity";
+  return raw.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ").replace(/^\w/, c => c.toUpperCase());
+}
+
+function spAuditDetailsLabel(details) {
+  if (details === null || details === undefined || details === "") return "—";
+  let value = details;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "—";
+    try { value = JSON.parse(trimmed); }
+    catch (_) { return trimmed; }
+  }
+  if (typeof value !== "object" || Array.isArray(value)) return String(value);
+  if (value.message) return String(value.message);
+  const ignored = new Set(["success", "target", "message", "timestamp", "actorUid", "actorEmail"]);
+  const entries = Object.entries(value).filter(([key, item]) => !ignored.has(key) && item !== "" && item !== null && item !== undefined);
+  return entries.length ? entries.map(([key, item]) =>
+    key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ") + ": " +
+    (typeof item === "object" ? JSON.stringify(item) : String(item))
+  ).join(" · ") : "No additional details";
+}
+
 async function loadAuditTrail() {
   const body = document.getElementById("auditEventsBody");
+  const container = document.getElementById("auditTableContainer");
   try {
     const response = await apiCall("/audit/data", { limit: 100 });
     const events = response.data?.events || [];
     body.innerHTML = events.length ? events.map(e =>
       '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
       '</td><td>' + escapeHtml(e.actorEmail || e.actorUid || "—") +
-      '</td><td>' + escapeHtml(e.action) + '</td><td>' + escapeHtml(e.target || "—") +
-      '</td><td>' + escapeHtml(e.details || "—") + '</td></tr>'
+      '</td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
+      '</td><td>' + escapeHtml(e.target || "—") +
+      '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details)) + '</td></tr>'
     ).join("") : '<tr><td colspan="5">No audit events recorded yet.</td></tr>';
+    if (container) container.scrollLeft = 0;
     setMsg("auditMessage", "Audit trail updated.");
   } catch (error) {
     body.innerHTML = '<tr><td colspan="5">' + escapeHtml(error.message) + '</td></tr>';
+    if (container) container.scrollLeft = 0;
     setMsg("auditMessage", error.message, true);
   }
 }
