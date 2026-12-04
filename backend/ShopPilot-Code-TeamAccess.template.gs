@@ -67,13 +67,6 @@ function doPost(e) {
 
     const body = JSON.parse(e.postData.contents);
 
-    // Daraja callback completion is authenticated with the private Apps Script
-    // Script Property and is not exposed as a browser-authenticated action.
-    if (body.action === "completePayment") {
-      const result = completePaymentFromCallback_(body);
-      return jsonResponse_({ success: true, data: result });
-    }
-
     if (!body.idToken) {
       throw new Error("Authentication required.");
     }
@@ -194,16 +187,6 @@ function doPost(e) {
 
       case "getSubscription":
         data = getSubscriptionForShop_(ss);
-        break;
-
-      // Subscription checkout actions are owner-only because they are not in
-      // the employee permission map. Identity comes from the verified token.
-      case "createPaymentIntent":
-        data = createPaymentIntent_(user.uid, body.plan, body.phone);
-        break;
-
-      case "updatePaymentIntent":
-        data = updatePaymentIntent_(user.uid, body.intentRef, body.checkoutRequestId, body.merchantRequestId);
         break;
 
       case "getCreditAccounts":
@@ -2419,118 +2402,3 @@ function enforceSubscriptionLimit_(ss, type) {
   if (usage[type] >= limits[type]) throw new Error("Starter plan limit reached. Upgrade to ShopPilot Pro to continue.");
 }
 
-function activateProSubscription_(ss, plan, checkoutId, receipt) {
-  const sheet = initializeSubscription_(ss);
-  if (checkoutId && String(sheet.getRange("H2").getValue()) === String(checkoutId)) return;
-  const now = new Date();
-  const end = new Date(now.getTime() + (plan === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000);
-  sheet.getRange("A2:G2").setValues([[plan === "yearly" ? "Pro Yearly" : "Pro Monthly", "active", "", "", now, end, now]]);
-  sheet.getRange("H2:I2").setValues([[checkoutId || "", receipt || ""]]);
-}
-
-function getPaymentLogSheet_() {
-  const registry = SpreadsheetApp.openById(CONFIG.REGISTRY_ID);
-  let sheet = registry.getSheetByName("ShopPilot Payments");
-  if (!sheet) {
-    sheet = registry.insertSheet("ShopPilot Payments");
-    sheet.getRange("A1:L1").setValues([["Intent Ref", "UID", "Plan", "Amount", "Phone", "Status", "Merchant Request ID", "Checkout Request ID", "Created At", "Receipt", "Result Code", "Callback Token SHA-256"]]);
-    sheet.setFrozenRows(1);
-  } else if (!sheet.getRange("L1").getValue()) {
-    sheet.getRange("L1").setValue("Callback Token SHA-256");
-  }
-  return sheet;
-}
-
-function createPaymentIntent_(uid, plan, phone) {
-  if (!["monthly", "yearly"].includes(plan)) throw new Error("Choose a valid Pro subscription plan.");
-  const cleanPhone = String(phone || "").replace(/\s+/g, "");
-  if (!/^0[17]\d{8}$/.test(cleanPhone) && !/^254[17]\d{8}$/.test(cleanPhone)) throw new Error("Enter a valid Kenyan M-Pesa number.");
-  const amount = plan === "yearly" ? 2990 : 299;
-  const ref = Utilities.getUuid();
-  const callbackToken = Utilities.getUuid();
-  getPaymentLogSheet_().appendRow([ref, uid, plan, amount, cleanPhone, "CREATED", "", "", new Date(), "", "", hashPaymentCallbackToken_(callbackToken)]);
-  return { intentRef: ref, amount: amount, phone: cleanPhone, plan: plan, callbackToken: callbackToken };
-}
-
-function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequestId) {
-  const cleanCheckoutId = String(checkoutRequestId || "").trim();
-  if (!cleanCheckoutId) throw new Error("Safaricom checkout reference is missing.");
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const sheet = getPaymentLogSheet_();
-    const values = sheet.getDataRange().getValues();
-    for (let i = 1; i < values.length; i++) {
-      if (String(values[i][0]) !== String(intentRef) || String(values[i][1]) !== String(uid)) continue;
-      const status = String(values[i][5] || "");
-      const existingCheckoutId = String(values[i][7] || "");
-      if (status === "PAID") throw new Error("This payment intent has already been completed.");
-      if (status === "PENDING") {
-        if (existingCheckoutId === cleanCheckoutId) return { success: true, alreadySaved: true };
-        throw new Error("This payment intent already has a different pending checkout.");
-      }
-      if (status !== "CREATED") throw new Error("This payment intent cannot be updated from its current state.");
-      sheet.getRange(i + 1, 6, 1, 3).setValues([["PENDING", merchantRequestId || "", cleanCheckoutId]]);
-      return { success: true };
-    }
-    throw new Error("Payment request could not be found.");
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function hashPaymentCallbackToken_(token) {
-  const digest = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256,
-    String(token || ""),
-    Utilities.Charset.UTF_8
-  );
-  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/, "");
-}
-
-function completePaymentFromCallback_(body) {
-  const expected = PropertiesService.getScriptProperties().getProperty("MPESA_CALLBACK_SECRET");
-  if (!expected || !body.callbackSecret || body.callbackSecret !== expected) throw new Error("Payment callback authorization failed.");
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-  const checkoutId = String(body.checkoutRequestId || "");
-  const callbackToken = String(body.callbackToken || "");
-  if (!checkoutId || !callbackToken) throw new Error("Payment reference or callback token is missing.");
-  const sheet = getPaymentLogSheet_();
-  const values = sheet.getDataRange().getValues();
-  let index = -1;
-  for (let i = 1; i < values.length; i++) if (String(values[i][7]) === checkoutId) { index = i; break; }
-  if (index < 0) throw new Error("Payment request was not found.");
-  const record = values[index];
-  if (record[5] === "PAID") return { status: "PAID", message: "Payment already processed." };
-  if (record[5] !== "PENDING") throw new Error("This payment is not in a pending state and cannot activate a subscription.");
-  if (!record[11] || hashPaymentCallbackToken_(callbackToken) !== String(record[11])) {
-    throw new Error("Payment callback token is invalid or has already been used.");
-  }
-  if (body.success !== true) {
-    sheet.getRange(index + 1, 6).setValue("FAILED");
-    sheet.getRange(index + 1, 11).setValue(String(body.resultCode || "FAILED"));
-    sheet.getRange(index + 1, 12).clearContent();
-    return { status: "FAILED" };
-  }
-  const amount = Number(body.amount);
-  const expectedAmount = Number(record[3]);
-  if (!Number.isFinite(amount) || amount !== expectedAmount) throw new Error("Payment amount did not match the order.");
-  const paidPhone = String(body.phoneNumber || "").replace(/\s+/g, "");
-  if (!paidPhone || paidPhone !== String(record[4]).replace(/\s+/g, "")) throw new Error("Payment phone number did not match the order.");
-  const receipt = String(body.receipt || "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{8,20}$/.test(receipt)) throw new Error("A valid M-Pesa receipt number is required.");
-  // A provider receipt can activate only one intent, even if a callback is replayed.
-  const duplicateReceipt = values.some((row, i) => i !== index && String(row[9] || "").trim().toUpperCase() === receipt);
-  if (duplicateReceipt) throw new Error("This M-Pesa receipt has already been used.");
-  const ss = getShopSpreadsheet_(String(record[1]));
-  if (!ss) throw new Error("Shop account could not be located for this payment.");
-  activateProSubscription_(ss, String(record[2]), checkoutId, receipt);
-  sheet.getRange(index + 1, 6, 1, 6).setValues([["PAID", record[6], checkoutId, record[8], receipt, "0"]]);
-  sheet.getRange(index + 1, 12).clearContent();
-  return { status: "PAID", receipt: receipt };
-  } finally {
-    lock.releaseLock();
-  }
-}
