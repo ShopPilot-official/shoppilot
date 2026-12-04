@@ -1,79 +1,65 @@
-# ShopPilot Credit Accounts and Audit & Finance — Worker API Contract
+# ShopPilot Credit Accounts and Audit & Finance — API contract
 
-This document defines the backend work required to activate the dashboard sections added in this branch. The dashboard deliberately keeps write controls disabled until these routes exist; it must not imply that records have been saved when the Worker does not support them.
+Branch: feature/backend-team-access
 
-## Shared rules
+The Worker already maps these HTTP paths to Apps Script actions. The integrated Apps Script template now contains the matching router handlers and shop-scoped spreadsheet logic. The dashboard calls these routes online; credit mutations and CSV export are intentionally not queued for offline replay.
 
-- Every route is authenticated with the existing Firebase ID token in `Authorization: Bearer <token>`.
-- Resolve the Firebase UID on the server. Never accept a client-supplied owner UID, actor UID, role, permission set, balance, audit timestamp, or shop ID as authoritative.
-- Resolve the caller's shop membership and permissions from trusted server-side records.
-- Scope every database query by the authenticated user's shop.
-- Use server-generated timestamps (UTC ISO 8601) and server-calculated totals.
-- Accept an idempotency `requestId` for every mutation. Replaying the same request must not create a second credit sale, payment, or audit event.
-- Return a consistent envelope: `{ "success": true, "data": {} }`; errors return `{ "success": false, "error": "..." }`.
-- Validate amounts as finite non-negative numbers, require positive amounts for payments/credit sales, and reject overpayments unless the product explicitly supports customer credit balances.
-- Do not expose secrets, full tokens, or unnecessary personal information in audit details.
+## Routes
 
-## Credit Accounts
+| Route | Action | Purpose |
+|---|---|---|
+| POST /credits/data | getCreditAccounts | Customer balances and totals |
+| POST /credits/customer/add | addCreditCustomer | Create a customer |
+| POST /credits/customer/update | updateCreditCustomer | Update contact details, credit limit or status |
+| POST /credits/sale/add | addCreditSale | Record a sale against a customer account |
+| POST /credits/payment/add | addCreditPayment | Record a full or partial repayment |
+| POST /credits/ledger | getCreditLedger | Read a customer's ledger |
+| POST /credits/statement | getCreditStatement | Read a customer statement |
+| POST /audit/data | getAuditTrail | Read recent audit events |
+| POST /finance/summary | getFinanceSummary | Revenue, COGS, profit, expenses and collections |
+| POST /finance/export | exportFinanceReport | Download a CSV summary |
+| POST /finance/employee-performance | getEmployeePerformance | Employee audited activity counts |
+| POST /subscription/data | getSubscription | Subscription state and usage |
 
-### `POST /credits/data`
-Return the shop's customer credit accounts and summary totals.
+## Data behavior
 
-Response data:
-- `summary.outstanding`
-- `summary.customerCount`
-- `summary.paymentsReceived`
-- `customers[]`: `customerId`, `name`, `phone`, `creditLimit`, `totalCredit`, `totalPaid`, `balance`, `lastActivityAt`, `status`
+- All records are stored in the already-resolved private shop spreadsheet. The browser never selects the shop ID.
+- Credit sale prices and stock are read from the shop's Products sheet. Only the unpaid amount is posted to the customer liability ledger.
+- Credit-sale requests reserve a unique request ID before recording the sale. If execution is interrupted, a visible PENDING ledger row remains for manual reconciliation; do not delete it or blindly retry.
+- Repayments are recorded in the Credit Ledger and Money Ledger. They increase cash collections but are not counted as new sales revenue.
+- The ledger stores server timestamps and verified actor UID/email. It has no application update/delete route.
+- Finance export returns CSV content in the authenticated API response; the dashboard creates a local download.
+- Employee performance counts audited actions only. It does not claim verified sales-value attribution because historical sales are not consistently linked to individual employees.
+- Subscription status uses a 7-day Pro trial, Starter limits of 25 products, 100 sales/month and 100 expenses/month, and the existing monthly/yearly Pro payment intents.
+- The existing Worker M-Pesa callback verifies the transaction with Daraja STK Query before sending a secret-authenticated completion request to Apps Script. The real callback secret remains in Apps Script Script Properties.
 
-### `POST /credits/customer/add`
-Create a customer account. Payload: `name`, optional `phone`, optional `creditLimit`.
+## Authorization
 
-### `POST /credits/customer/update`
-Update customer contact details or credit limit. Payload: `customerId` and permitted fields. Do not rewrite historical ledger entries.
+- Every normal API call requires the existing verified Firebase ID token.
+- The Apps Script resolves owner/employee context and checks the action permission server-side. Unknown employee actions are denied by default.
+- Team administration and subscription purchase remain owner-only.
+- Finance export is owner-only unless the caller has finance.export. Employee performance is owner-only. Audit data requires owner status or audit.view_all.
+- The callback completion action bypasses Firebase only because it requires the private MPESA_CALLBACK_SECRET in Apps Script Script Properties and validates the stored checkout, amount, phone and receipt.
 
-### `POST /credits/sale/add`
-Record a credit sale. Payload: `customerId`, `items[]` (SKU/product reference and quantity), optional `amountPaidNow`, optional `paymentMethod`, optional `notes`. The Worker must verify product prices and stock using the shop's current records, calculate totals, and atomically record the sale, stock movement, credit ledger entry and audit event. Only the unpaid amount increases the customer's balance.
+## Known limitations — do not call this production-verified
 
-### `POST /credits/payment/add`
-Record a full or partial repayment. Payload: `customerId`, `amount`, `paymentMethod` (Cash, M-Pesa, Bank or Other), optional `reference`, optional `notes`. The Worker calculates the new balance and records an immutable payment/ledger entry and audit event.
+1. A pending credit-sale reservation after a timeout requires manual comparison with the Sales sheet before retry.
+2. Google Sheets app-level append-only audit logging is not tamper-proof against spreadsheet owners/editors.
+3. Employee membership lookup scans shop spreadsheets in the central registry and may not scale to many shops.
+4. Existing sales are not reliably attributed to employees; performance is activity counts only.
+5. Finance numbers use recorded ShopPilot data and do not verify live bank or M-Pesa balances.
+6. No disposable-shop integration tests or live Daraja callback tests have been run.
+7. The template's CONFIG and SUPPORT_EMAIL remain placeholders and must be restored privately after comparison with the deployed Apps Script project.
 
-### `POST /credits/ledger`
-Payload: `customerId`, optional `from`, `to`. Return the customer's chronological credit sales, repayments, adjustments and running balance. Do not allow clients to edit or delete ledger rows.
+## Required tests before merge/deploy
 
-### `POST /credits/statement`
-Payload: `customerId`, optional `from`, `to`. Return a printable/exportable statement derived from ledger entries.
+- Owner and employee sign-in; wrong email; UID rebind; deactivation; cross-shop isolation.
+- Each permission denied when absent and allowed when granted.
+- Duplicate credit sale/payment request IDs; partial payment; full payment; overpayment; credit limit; invalid stock and price changes.
+- Reconcile PENDING credit-sale rows after simulated interruption.
+- Credit repayment appears in Money & Accounts and cash collections without increasing revenue.
+- Finance date filters and CSV output.
+- Existing product, sale, expense, report, settings and account workflows.
+- Daraja sandbox success, cancellation, duplicate callback and mismatched amount/phone/receipt.
 
-## Audit & Finance
-
-### `POST /audit/data`
-Payload: optional `from`, `to`, `actorUid`, `actionType`, `search`, and pagination cursor. Return audit events ordered newest first. The server must enforce whether the caller may view all team activity or only their own.
-
-Each event should include: `eventId`, `occurredAt` (server timestamp), `actorUid`, `actorDisplayName`, `actionType`, `entityType`, `entityId`, `summary`, and safe before/after change metadata where appropriate.
-
-### `POST /finance/summary`
-Payload: `period` (`day`, `week`, or `month`), `from`, `to`. Return server-calculated revenue, cost of goods sold, gross profit, expenses, net result, and payment-method totals (Cash, M-Pesa, Bank, Other). Clearly define treatment of refunds, voids, unpaid credit sales and repayments to avoid double-counting.
-
-### `POST /finance/export`
-Payload: `format` (`csv`), `from`, `to`, and report type. Authorize export server-side and return a generated CSV or a short-lived authorized download reference. Never expose another shop's records.
-
-### `POST /finance/employee-performance`
-Payload: `from`, `to`, optional `actorUid`. Return per-employee verified sales totals, transaction counts and activity counts. Only include actions linked to authenticated team identities.
-
-## Audit integrity and authorization requirements
-
-1. Write audit events in the same database transaction as the business mutation whenever the storage layer supports transactions. If not, use a durable outbox and reconciliation process so successful business writes cannot silently lose their audit event.
-2. Audit events are append-only. Do not implement client-facing update/delete routes for audit events. Corrections are new events referencing the original event/record.
-3. Derive actor identity from the verified token and server-side membership. Ignore actor identity supplied in request JSON.
-4. Check permissions on every route, not just by hiding dashboard buttons. Owners may view all shop activity; employees may only access data explicitly allowed by the owner's permission settings.
-5. A credit payment must be idempotent and atomically update the ledger/balance. Never trust a balance sent by the browser.
-6. Preserve existing sales, expenses, products and account records. Do not migrate or rewrite existing records as part of enabling these features.
-7. Add automated tests for cross-shop access denial, missing permissions, duplicate request IDs, invalid amounts, partial payments, overpayments, immutable audit events and audit creation on failed/successful mutations.
-
-## Activation checklist
-
-- [ ] Implement the routes above in the Cloudflare Worker using its existing storage model.
-- [ ] Confirm the storage schema and shop/owner relationship before writing migrations.
-- [ ] Add server-side role/permission checks and append-only audit storage.
-- [ ] Add integration tests against a disposable test shop.
-- [ ] Connect the dashboard forms and tables to these routes.
-- [ ] Enable controls only after the Worker routes are deployed and verified.
+Source preparation only. No deployment has occurred.
