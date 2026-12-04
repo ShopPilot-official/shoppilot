@@ -3651,11 +3651,45 @@ function filterCreditCustomers() {
     '<tr><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.phone || "—") +
     '</td><td>' + fmtMoney(c.totalCredit) + '</td><td>' + fmtMoney(c.totalPaid) +
     '</td><td>' + fmtMoney(c.balance) + '</td><td>' + escapeHtml(c.lastActivityAt ? new Date(c.lastActivityAt).toLocaleString() : "—") +
-    '</td><td><button class="secondary-btn" type="button" data-credit-ledger="' + escapeHtml(c.customerId) + '">View ledger</button></td></tr>'
+    '</td><td><button class="secondary-btn" type="button" data-credit-ledger="' + escapeHtml(c.customerId) + '">View ledger</button> <button class="secondary-btn" type="button" data-credit-edit="' + escapeHtml(c.customerId) + '">Edit</button></td></tr>'
   ).join("") : '<tr><td colspan="7">No customers found.</td></tr>';
   body.querySelectorAll("[data-credit-ledger]").forEach(button =>
     button.addEventListener("click", () => loadCreditLedger(button.dataset.creditLedger))
   );
+  body.querySelectorAll("[data-credit-edit]").forEach(button =>
+    button.addEventListener("click", () => editCreditCustomer(button.dataset.creditEdit))
+  );
+}
+
+async function editCreditCustomer(customerId) {
+  const customer = shopPilotCreditCustomers.find(item => String(item.customerId) === String(customerId));
+  if (!customer) return;
+  const name = prompt("Customer name:", customer.name || "");
+  if (name === null) return;
+  const phone = prompt("Customer phone:", customer.phone || "");
+  if (phone === null) return;
+  const limitInput = prompt("Credit limit (0 means unlimited):", String(customer.creditLimit || 0));
+  if (limitInput === null) return;
+  const creditLimit = Number(limitInput);
+  if (!name.trim() || !Number.isFinite(creditLimit) || creditLimit < 0) {
+    setMsg("creditCustomerMessage", "Enter a valid name and non-negative credit limit.", true);
+    return;
+  }
+  const status = prompt("Status: Active or Inactive", customer.status || "Active");
+  if (status === null) return;
+  if (!["Active", "Inactive"].includes(status.trim())) {
+    setMsg("creditCustomerMessage", "Status must be Active or Inactive.", true);
+    return;
+  }
+  try {
+    const response = await apiCall("/credits/customer/update", {
+      customerId, name: name.trim(), phone: phone.trim(), creditLimit, status: status.trim()
+    });
+    setMsg("creditCustomerMessage", response.message || "Customer updated.");
+    await loadCreditAccounts();
+  } catch (error) {
+    setMsg("creditCustomerMessage", error.message || "Could not update customer.", true);
+  }
 }
 
 async function addCreditCustomer(event) {
