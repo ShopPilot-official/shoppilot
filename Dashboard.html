@@ -1668,7 +1668,8 @@ const SP_READ_PATHS = new Set([
   "/sales/data", "/expenses/data", "/reports/data",
   "/settings/data", "/accounts/data", "/subscription/data",
   "/credits/data", "/credits/ledger", "/credits/statement",
-  "/audit/data", "/finance/summary", "/finance/employee-performance"
+  "/audit/data", "/finance/summary", "/finance/employee-performance",
+  "/access/profile", "/team/data"
 ]);
 const SP_WRITE_PATHS = new Set([
   "/products/add", "/products/edit", "/products/delete",
@@ -1680,7 +1681,8 @@ const SP_WRITE_PATHS = new Set([
 ]);
 const SP_NETWORK_ONLY_PATHS = new Set([
   "/finance/export", "/credits/customer/add", "/credits/customer/update",
-  "/credits/sale/add", "/credits/payment/add"
+  "/credits/sale/add", "/credits/payment/add",
+  "/team/invite", "/team/permissions/update", "/team/member/status"
 ]);
 let spDbPromise = null;
 let spSyncRunning = false;
