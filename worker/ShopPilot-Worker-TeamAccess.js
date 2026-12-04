@@ -55,6 +55,7 @@ export default {
       // Team Access
       "/access/profile": "getAccessProfile",
       "/team/data": "getTeamData",
+      "/team/presence/ping": "recordTeamPresence",
       "/team/invite": "inviteTeamMember",
       "/team/permissions/update": "updateTeamPermissions",
       "/team/member/status": "updateTeamMemberStatus",
