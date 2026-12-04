@@ -2121,20 +2121,17 @@ function addCreditSale_(ss, body, context) {
   total = money_(total);
   const paidNow = body.amountPaidNow === undefined || body.amountPaidNow === "" ? 0 : validNumber_(body.amountPaidNow, "amount paid now", 0);
   if (paidNow > total) throw new Error("Amount paid now cannot exceed the sale total.");
-  const current = spCreditBalance_(spCreditLedgerRows_(ss), body.customerId).balance;
-  const limit = Number(customer.values[3]) || 0;
-  if (limit > 0 && current + total - paidNow > limit) throw new Error("This sale would exceed the customer's credit limit.");
-
-  // Reserve the idempotency key before creating the sale. A concurrent replay
-  // sees PENDING and cannot create a second sale. If execution is interrupted,
-  // the pending row remains visible for manual reconciliation rather than
-  // silently duplicating the sale.
+  // Reserve the idempotency key and enforce the credit limit under the same
+  // script lock so concurrent checkouts cannot both spend the same limit.
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   let reservationRow;
   try {
     const ledgerRows = spCreditLedgerRows_(ss);
     if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This credit sale request was already processed or is being processed.");
+    const current = spCreditBalance_(ledgerRows, body.customerId).balance;
+    const limit = Number(customer.values[3]) || 0;
+    if (limit > 0 && current + total - paidNow > limit) throw new Error("This sale would exceed the customer's credit limit.");
     const ledgerSheet = spCreditLedger_(ss);
     reservationRow = ledgerSheet.getLastRow() + 1;
     ledgerSheet.getRange(reservationRow, 1, 1, SP_CREDIT_LEDGER_HEADERS.length).setValues([[
