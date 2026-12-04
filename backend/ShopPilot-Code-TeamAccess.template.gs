@@ -2116,7 +2116,7 @@ function addCreditSale_(ss, body, context) {
     const row = productRows.find(r => String(r[0]).trim().toLowerCase() === sku.toLowerCase());
     if (!row) throw new Error("Product " + sku + " was not found.");
     total += qty * validNumber_(row[4], "selling price", 0.01);
-    return { sku: sku, quantity: qty };
+    return { sku: sku, quantity: qty, price: unitPrice };
   });
   total = money_(total);
   const paidNow = body.amountPaidNow === undefined || body.amountPaidNow === "" ? 0 : validNumber_(body.amountPaidNow, "amount paid now", 0);
@@ -2193,10 +2193,13 @@ function addCreditPayment_(ss, body, context) {
 function getCreditLedger_(ss, body) {
   const customerId = cleanText_(body.customerId, "customer ID", 80);
   spFindCreditCustomer_(ss, customerId);
-  const rows = spCreditLedgerRows_(ss).filter(r => String(r[3]) === customerId);
+  const range = spDateRange_(body || {});
+  const rows = spCreditLedgerRows_(ss).filter(r =>
+    String(r[3]) === customerId && spWithinRange_(r[2], range)
+  );
   let balance = 0;
   const entries = rows.map(r => {
-    if (String(r[4]) === "CREDIT_SALE") balance += Number(r[5]) || 0;
+    if (String(r[4]) === "CREDIT_SALE" || String(r[4]) === "PENDING") balance += Number(r[5]) || 0;
     if (String(r[4]) === "PAYMENT") balance -= Number(r[5]) || 0;
     return {
       entryId: String(r[0]), timestamp: r[2], type: String(r[4]),
