@@ -2202,11 +2202,9 @@ function getCreditLedger_(ss, body) {
   const customerId = cleanText_(body.customerId, "customer ID", 80);
   spFindCreditCustomer_(ss, customerId);
   const range = spDateRange_(body || {});
-  const rows = spCreditLedgerRows_(ss).filter(r =>
-    String(r[3]) === customerId && spWithinRange_(r[2], range)
-  );
+  const allRows = spCreditLedgerRows_(ss).filter(r => String(r[3]) === customerId);
   let balance = 0;
-  const entries = rows.map(r => {
+  const allEntries = allRows.map(r => {
     if (String(r[4]) === "CREDIT_SALE" || String(r[4]) === "PENDING") balance += Number(r[5]) || 0;
     if (String(r[4]) === "PAYMENT") balance -= Number(r[5]) || 0;
     return {
@@ -2216,6 +2214,7 @@ function getCreditLedger_(ss, body) {
       notes: String(r[9] || ""), balance: money_(Math.max(0, balance))
     };
   });
+  const entries = allEntries.filter(entry => spWithinRange_(entry.timestamp, range));
   return { customerId: customerId, entries: entries, balance: money_(Math.max(0, balance)) };
 }
 
