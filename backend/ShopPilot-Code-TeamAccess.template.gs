@@ -1897,7 +1897,7 @@ function updateTeamMemberStatus_(context, body) {
 function appendAuditEvent_(context, action, body, result) {
   const sh = spAuditSheet_(context.ss, true);
   const target = String(
-    body && (body.sku || body.email || body.rowNumber || body.customerName) || ""
+    body && (body.sku || body.email || body.rowNumber || body.customerName || body.customerId) || ""
   ).slice(0, 120);
   const safeDetails = {
     success: !!result,
@@ -2102,12 +2102,11 @@ function updateCreditCustomer_(ss, body) {
 
 function addCreditSale_(ss, body, context) {
   const requestId = cleanText_(body.requestId, "request ID", 100);
-  const ledgerRows = spCreditLedgerRows_(ss);
-  if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This credit sale request was already processed.");
-  const found = spFindCreditCustomer_(ss, body.customerId);
-  if (String(found.values[5] || "Active") !== "Active") throw new Error("This customer account is inactive.");
+  const customer = spFindCreditCustomer_(ss, body.customerId);
+  if (String(customer.values[5] || "Active") !== "Active") throw new Error("This customer account is inactive.");
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length) throw new Error("Add at least one product to the credit sale.");
+
   const productRows = getSheet_(ss, SHEET_NAMES.PRODUCTS).getRange("A5:J504").getValues();
   let total = 0;
   const verifiedItems = items.map(item => {
@@ -2116,39 +2115,60 @@ function addCreditSale_(ss, body, context) {
     if (!Number.isInteger(qty)) throw new Error("Sale quantities must be whole numbers.");
     const row = productRows.find(r => String(r[0]).trim().toLowerCase() === sku.toLowerCase());
     if (!row) throw new Error("Product " + sku + " was not found.");
-    const unitPrice = validNumber_(row[4], "selling price", 0.01);
-    total += qty * unitPrice;
+    total += qty * validNumber_(row[4], "selling price", 0.01);
     return { sku: sku, quantity: qty };
   });
   total = money_(total);
   const paidNow = body.amountPaidNow === undefined || body.amountPaidNow === "" ? 0 : validNumber_(body.amountPaidNow, "amount paid now", 0);
   if (paidNow > total) throw new Error("Amount paid now cannot exceed the sale total.");
-  const current = spCreditBalance_(ledgerRows, body.customerId).balance;
-  const limit = Number(found.values[3]) || 0;
+  const current = spCreditBalance_(spCreditLedgerRows_(ss), body.customerId).balance;
+  const limit = Number(customer.values[3]) || 0;
   if (limit > 0 && current + total - paidNow > limit) throw new Error("This sale would exceed the customer's credit limit.");
-  // Reuse the existing stock, cost and sales formulas. The helper reads unit
-  // prices from the private Products sheet because no client price is passed.
-  const saleCustomerName = String(found.values[1]);
-  const saleResult = recordNewSaleForShop_(ss, {
-    customerName: saleCustomerName,
-    items: verifiedItems,
-    paymentMethod: paidNow > 0 ? cleanText_(body.paymentMethod || "Cash", "payment method", 40) : "Credit",
-    amountPaid: paidNow,
-    paymentNote: String(body.notes || "").trim().slice(0, 100)
-  });
-  const sales = getSalesForShop_(ss).sales.filter(x => x.customerName === saleCustomerName);
-  const sale = sales.sort((a, b) => b.rowNumber - a.rowNumber)[0];
-  const creditAmount = money_(total - paidNow);
-  // Store the unpaid liability only. The paid-at-checkout portion is
-  // already represented by the sale's amountPaid field and must not reduce
-  // the credit ledger balance a second time. A zero-value entry preserves
-  // idempotency for a fully paid transaction.
-  spCreditLedger_(ss).appendRow([
-    Utilities.getUuid(), requestId, new Date(), body.customerId, "CREDIT_SALE",
-    creditAmount, sale ? sale.saleId : "", "", "", String(body.notes || "").slice(0, 200),
-    context.uid, context.email
-  ]);
-  return { success: true, message: saleResult.message || "Credit sale recorded." };
+
+  // Reserve the idempotency key before creating the sale. A concurrent replay
+  // sees PENDING and cannot create a second sale. If execution is interrupted,
+  // the pending row remains visible for manual reconciliation rather than
+  // silently duplicating the sale.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let reservationRow;
+  try {
+    const ledgerRows = spCreditLedgerRows_(ss);
+    if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This credit sale request was already processed or is being processed.");
+    const ledgerSheet = spCreditLedger_(ss);
+    reservationRow = ledgerSheet.getLastRow() + 1;
+    ledgerSheet.getRange(reservationRow, 1, 1, SP_CREDIT_LEDGER_HEADERS.length).setValues([[
+      Utilities.getUuid(), requestId, new Date(), body.customerId, "PENDING",
+      money_(total - paidNow), "", "", "", "Sale reservation — reconcile if left pending",
+      context.uid, context.email
+    ]]);
+  } finally { lock.releaseLock(); }
+
+  try {
+    const saleResult = recordNewSaleForShop_(ss, {
+      customerName: String(customer.values[1]),
+      items: verifiedItems,
+      paymentMethod: paidNow > 0 ? cleanText_(body.paymentMethod || "Cash", "payment method", 40) : "Credit",
+      amountPaid: paidNow,
+      paymentNote: String(body.notes || "").trim().slice(0, 100)
+    });
+    const sale = getSalesForShop_(ss).sales
+      .filter(x => x.customerName === String(customer.values[1]))
+      .sort((a, b) => b.rowNumber - a.rowNumber)[0];
+    spCreditLedger_(ss).getRange(reservationRow, 5, 1, 3).setValues([[
+      "CREDIT_SALE", money_(total - paidNow), sale ? sale.saleId : ""
+    ]]);
+    return { success: true, message: saleResult.message || "Credit sale recorded." };
+  } catch (error) {
+    // Remove only the uncommitted reservation. If a sale write partially
+    // completed, leave a visible pending record for manual reconciliation.
+    const row = spCreditLedger_(ss).getRange(reservationRow, 1, 1, SP_CREDIT_LEDGER_HEADERS.length).getValues()[0];
+    if (String(row[4]) === "PENDING") {
+      spCreditLedger_(ss).getRange(reservationRow, 5).setValue("FAILED");
+      spCreditLedger_(ss).getRange(reservationRow, 10).setValue("Sale did not complete: " + String(error.message || error).slice(0, 160));
+    }
+    throw error;
+  }
 }
 
 function addCreditPayment_(ss, body, context) {
