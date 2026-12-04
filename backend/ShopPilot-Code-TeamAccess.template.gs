@@ -2201,36 +2201,68 @@ function addCreditSale_(ss, body, context) {
 
 function addCreditPayment_(ss, body, context) {
   const requestId = cleanText_(body.requestId, "request ID", 100);
+  const customerId = cleanText_(body.customerId, "customer ID", 80);
+  const amount = money_(validNumber_(body.amount, "payment amount", 0.01));
+  const method = cleanText_(body.paymentMethod, "payment method", 40);
+  if (!["Cash", "M-Pesa", "Bank", "Other"].includes(method)) throw new Error("Choose a valid payment method.");
+  const reference = String(body.reference || "").trim().slice(0, 80);
+  const notes = String(body.notes || "").trim().slice(0, 200);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const customer = spFindCreditCustomer_(ss, customerId);
+    const ledgerSheet = spCreditLedger_(ss);
     const ledgerRows = spCreditLedgerRows_(ss);
-    if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This payment request was already processed.");
-    if (ledgerRows.some(r => String(r[3]) === String(body.customerId) && String(r[4]) === "PENDING")) {
+    if (ledgerRows.some(r => String(r[3]) === customerId && String(r[4]) === "PENDING")) {
       throw new Error("This customer has a credit sale awaiting reconciliation. Resolve the pending sale before recording a repayment.");
     }
-    const found = spFindCreditCustomer_(ss, body.customerId);
-    const amount = validNumber_(body.amount, "payment amount", 0.01);
-    const balance = spCreditBalance_(ledgerRows, body.customerId).balance;
-    if (amount > balance) throw new Error("Payment cannot exceed the outstanding balance.");
-    const method = cleanText_(body.paymentMethod, "payment method", 40);
-    if (!["Cash", "M-Pesa", "Bank", "Other"].includes(method)) throw new Error("Choose a valid payment method.");
-    const paidAt = new Date();
-    const reference = String(body.reference || "").trim().slice(0, 80);
-    const notes = String(body.notes || "").trim().slice(0, 200);
-    spCreditLedger_(ss).appendRow([
-      Utilities.getUuid(), requestId, paidAt, body.customerId, "PAYMENT",
-      amount, "", method, reference, notes, context.uid, context.email
-    ]);
-    // Reflect the repayment in Money & Accounts as a cash receipt. The
-    // credit ledger remains the source for customer liability; finance
-    // revenue is not increased by this collection.
-    getOrCreateMoneyLedger_(ss).appendRow([
-      paidAt, "IN", "Credit repayment", "Repayment from " + String(found.values[1]),
-      amount, method, reference, notes
-    ]);
-  } finally { lock.releaseLock(); }
-  return { success: true, message: "Credit payment recorded." };
+
+    let existingIndex = ledgerRows.findIndex(r => String(r[1]) === requestId);
+    let entryId;
+    let ledgerRow;
+    if (existingIndex >= 0) {
+      ledgerRow = ledgerRows[existingIndex];
+      if (String(ledgerRow[4]) === "PAYMENT") throw new Error("This payment request was already processed.");
+      if (String(ledgerRow[4]) !== "PAYMENT_PENDING") throw new Error("This request ID is already used by another credit transaction.");
+      if (String(ledgerRow[3]) !== customerId || money_(Number(ledgerRow[5]) || 0) !== amount ||
+          String(ledgerRow[7]) !== method || String(ledgerRow[8] || "") !== reference) {
+        throw new Error("This payment request ID is already reserved for different payment details.");
+      }
+      entryId = String(ledgerRow[0]);
+    } else {
+      const balance = spCreditBalance_(ledgerRows, customerId).balance;
+      if (amount > balance) throw new Error("Payment cannot exceed the outstanding balance.");
+      entryId = Utilities.getUuid();
+      const paidAt = new Date();
+      ledgerSheet.appendRow([
+        entryId, requestId, paidAt, customerId, "PAYMENT_PENDING",
+        amount, "", method, reference, notes, context.uid, context.email
+      ]);
+      existingIndex = ledgerSheet.getLastRow() - 1;
+    }
+
+    // Use a deterministic marker so a retry can detect whether the cash
+    // receipt was already written before a previous execution was interrupted.
+    const moneySheet = getOrCreateMoneyLedger_(ss);
+    const marker = "SPCREDIT:" + entryId;
+    const moneyLast = moneySheet.getLastRow();
+    const moneyRows = moneyLast < 2 ? [] : moneySheet.getRange(2, 1, moneyLast - 1, 8).getValues();
+    const alreadyPosted = moneyRows.some(r => String(r[6] || "") === marker);
+    if (!alreadyPosted) {
+      moneySheet.appendRow([
+        ledgerRows[existingIndex]?.[2] || new Date(), "IN", "Credit repayment",
+        "Repayment from " + String(customer.values[1]), amount, method, marker,
+        [reference ? "Customer reference: " + reference : "", notes].filter(Boolean).join(" | ")
+      ]);
+    }
+
+    // Finalize only after the matching money receipt exists. If this write
+    // fails, retrying the same request ID finds the marker and safely resumes.
+    ledgerSheet.getRange(existingIndex + 2, 5).setValue("PAYMENT");
+    return { success: true, message: "Credit payment recorded." };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getCreditLedger_(ss, body) {
