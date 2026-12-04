@@ -2149,11 +2149,9 @@ function addCreditSale_(ss, body, context) {
       amountPaid: paidNow,
       paymentNote: String(body.notes || "").trim().slice(0, 100)
     });
-    const sale = getSalesForShop_(ss).sales
-      .filter(x => x.customerName === String(customer.values[1]))
-      .sort((a, b) => b.rowNumber - a.rowNumber)[0];
+    const saleId = saleResult.saleId || "";
     spCreditLedger_(ss).getRange(reservationRow, 5, 1, 3).setValues([[
-      "CREDIT_SALE", money_(total - paidNow), sale ? sale.saleId : ""
+      "CREDIT_SALE", money_(total - paidNow), saleId
     ]]);
     return { success: true, message: saleResult.message || "Credit sale recorded." };
   } catch (error) {
