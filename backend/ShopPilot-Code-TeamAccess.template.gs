@@ -2189,6 +2189,9 @@ function addCreditPayment_(ss, body, context) {
   try {
     const ledgerRows = spCreditLedgerRows_(ss);
     if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This payment request was already processed.");
+    if (ledgerRows.some(r => String(r[3]) === String(body.customerId) && String(r[4]) === "PENDING")) {
+      throw new Error("This customer has a credit sale awaiting reconciliation. Resolve the pending sale before recording a repayment.");
+    }
     const found = spFindCreditCustomer_(ss, body.customerId);
     const amount = validNumber_(body.amount, "payment amount", 0.01);
     const balance = spCreditBalance_(ledgerRows, body.customerId).balance;
@@ -2291,7 +2294,7 @@ function getFinanceSummary_(context, body) {
     expenses: money_(expenseTotal), netResult: money_(grossProfit - expenseTotal),
     cashReceived: money_(cashReceived), creditRepayments: money_(creditRepayments),
     totalCashCollections: money_(cashReceived + creditRepayments),
-    outstandingCreditSales: money_(revenue - cashReceived),
+    currentOutstandingCredit: money_(getCreditAccounts_(ss).summary.outstanding),
     paymentMethods: Object.keys(paymentMethods).reduce((o, k) => { o[k] = money_(paymentMethods[k]); return o; }, {}),
     note: "Revenue includes sales recorded in the selected period, including unpaid credit sales. Credit repayments are cash collections, not new revenue. Cash and provider balances are not independently verified."
   };
@@ -2308,7 +2311,7 @@ function exportFinanceReport_(context, body) {
     ["Expenses", summary.expenses],
     ["Net result", summary.netResult],
     ["Cash received from sales", summary.cashReceived],
-    ["Outstanding credit sales", summary.outstandingCreditSales]
+    ["Current outstanding credit", summary.currentOutstandingCredit]
   ];
   Object.keys(summary.paymentMethods).forEach(k => rows.push(["Payments received - " + k, summary.paymentMethods[k]]));
   const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
