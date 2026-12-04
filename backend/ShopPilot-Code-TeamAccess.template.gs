@@ -2216,6 +2216,12 @@ function addCreditPayment_(ss, body, context) {
     if (ledgerRows.some(r => String(r[3]) === customerId && String(r[4]) === "PENDING")) {
       throw new Error("This customer has a credit sale awaiting reconciliation. Resolve the pending sale before recording a repayment.");
     }
+    const pendingPayment = ledgerRows.find(r =>
+      String(r[3]) === customerId && String(r[4]) === "PAYMENT_PENDING"
+    );
+    if (pendingPayment && String(pendingPayment[1]) !== requestId) {
+      throw new Error("This customer has a repayment awaiting reconciliation. Retry its original request before recording another payment.");
+    }
 
     let existingIndex = ledgerRows.findIndex(r => String(r[1]) === requestId);
     let entryId;
