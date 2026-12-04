@@ -468,19 +468,22 @@
     .table-container { width: 100%; overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
     /* Keep the audit log readable without forcing horizontal scrolling on desktop. */
     .audit-table-container { overflow-x: auto; }
-    .audit-table { width: 100%; min-width: 0; table-layout: fixed; }
-    .audit-table th, .audit-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+    .audit-table { width: 100%; min-width: 1080px; table-layout: fixed; }
+    .audit-table th, .audit-table td { white-space: normal; overflow-wrap: anywhere; word-break: normal; vertical-align: top; }
     .audit-table th:nth-child(1) { width: 17%; }
-    .audit-table th:nth-child(2) { width: 19%; }
-    .audit-table th:nth-child(3) { width: 17%; }
-    .audit-table th:nth-child(4) { width: 14%; }
-    .audit-table th:nth-child(5) { width: 33%; }
-    .audit-table td.audit-details { color: var(--muted); line-height: 1.45; }
-    .audit-table th:nth-child(2) { width: 22%; }
+    .audit-table th:nth-child(2) { width: 23%; }
     .audit-table th:nth-child(3) { width: 15%; }
-    .audit-table th:nth-child(4) { width: 13%; }
-    .audit-table th:nth-child(5) { width: 31%; }
-    @media (max-width: 760px) { .audit-table { min-width: 760px; table-layout: auto; } .audit-table th, .audit-table td { white-space: normal; } }
+    .audit-table th:nth-child(4) { width: 20%; }
+    .audit-table th:nth-child(5) { width: 25%; }
+    .audit-table td.audit-details { color: var(--muted); line-height: 1.5; }
+    .audit-table .audit-actor > span:first-child { overflow-wrap: anywhere; word-break: break-word; }
+    .team-confirm-card { width:min(460px, calc(100vw - 32px)); padding:26px; border:1px solid var(--border); border-radius:18px; background:var(--panel); box-shadow:0 24px 70px rgba(0,0,0,.48); }
+    .team-confirm-icon { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:rgba(245,158,11,.14); color:#FBBF24; font-size:22px; margin-bottom:16px; }
+    .team-confirm-title { font-size:18px; font-weight:800; margin-bottom:8px; }
+    .team-confirm-copy { color:var(--muted); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+    .team-confirm-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:24px; }
+    .team-confirm-danger { background:linear-gradient(135deg,#EF4444,#DC2626); color:white; border:0; border-radius:9px; padding:10px 16px; font-weight:700; cursor:pointer; }
+    .team-confirm-cancel { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:10px 16px; font-weight:700; cursor:pointer; }
     .products-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .products-table th {
       text-align: left;
@@ -1582,6 +1585,19 @@
   </div>
 </div>
 
+
+<!-- SHOPPILOT TEAM STATUS CONFIRMATION -->
+<div class="modal-overlay" id="teamStatusConfirmModal" onclick="if(event.target===this) resolveTeamStatusConfirm(false)">
+  <div class="team-confirm-card" role="dialog" aria-modal="true" aria-labelledby="teamConfirmTitle" aria-describedby="teamConfirmCopy">
+    <div class="team-confirm-icon" id="teamConfirmIcon">!</div>
+    <h3 class="team-confirm-title" id="teamConfirmTitle">Confirm team change</h3>
+    <p class="team-confirm-copy" id="teamConfirmCopy"></p>
+    <div class="team-confirm-actions">
+      <button type="button" class="team-confirm-cancel" onclick="resolveTeamStatusConfirm(false)">Cancel</button>
+      <button type="button" class="team-confirm-danger" id="teamConfirmAction" onclick="resolveTeamStatusConfirm(true)">Confirm</button>
+    </div>
+  </div>
+</div>
 
 <!-- REPORT A PROBLEM MODAL -->
 <div class="modal-overlay" id="problemReportModal" onclick="if(event.target===this) closeProblemReport()">
@@ -3297,8 +3313,40 @@ async function saveTeamPermissions(event) {
   }
 }
 
+let spTeamStatusConfirmResolver = null;
+
+function resolveTeamStatusConfirm(confirmed) {
+  const modal = document.getElementById("teamStatusConfirmModal");
+  if (modal) modal.classList.remove("open");
+  if (spTeamStatusConfirmResolver) {
+    const resolve = spTeamStatusConfirmResolver;
+    spTeamStatusConfirmResolver = null;
+    resolve(Boolean(confirmed));
+  }
+}
+
+function confirmTeamStatusChange(email, status) {
+  const deactivate = status === "inactive";
+  const modal = document.getElementById("teamStatusConfirmModal");
+  document.getElementById("teamConfirmIcon").textContent = deactivate ? "!" : "✓";
+  document.getElementById("teamConfirmTitle").textContent = deactivate ? "Deactivate team member?" : "Reactivate team member?";
+  document.getElementById("teamConfirmCopy").textContent = deactivate
+    ? "This will disable access for " + email + ". You can reactivate this member later."
+    : "This will restore access for " + email + ".";
+  const action = document.getElementById("teamConfirmAction");
+  action.textContent = deactivate ? "Deactivate member" : "Reactivate member";
+  action.classList.toggle("team-confirm-danger", deactivate);
+  if (!deactivate) {
+    action.style.background = "linear-gradient(135deg,#10B981,#059669)";
+  } else {
+    action.style.background = "";
+  }
+  modal.classList.add("open");
+  return new Promise(resolve => { spTeamStatusConfirmResolver = resolve; });
+}
+
 async function changeTeamMemberStatus(email, status) {
-  if (!confirm((status === "inactive" ? "Deactivate " : "Reactivate ") + email + "?")) return;
+  if (!await confirmTeamStatusChange(email, status)) return;
   try {
     const response = await apiCall("/team/member/status", {email, status});
     showTeamMessage("teamMembersMessage", response.message || "Team member updated.");
@@ -3850,17 +3898,29 @@ function spAuditActionLabel(action) {
     .replace(/\s+/g, " ").replace(/^\w/, c => c.toUpperCase());
 }
 
-function spAuditDetailsLabel(details) {
+function spAuditDetailsLabel(details, target, action) {
   if (details === null || details === undefined || details === "") return "—";
   let value = details;
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (!trimmed) return "—";
     try { value = JSON.parse(trimmed); }
-    catch (_) { return trimmed; }
+    catch (_) {
+      if (/invite/i.test(String(action || "")) && target) {
+        const cleaned = trimmed.split(String(target)).join("").replace(/^[\s·,:;–—-]+|[\s·,:;–—-]+$/g, "");
+        return cleaned || "Invitation recorded";
+      }
+      return trimmed;
+    }
   }
   if (typeof value !== "object" || Array.isArray(value)) return String(value);
-  if (value.message) return String(value.message);
+  if (value.message) {
+    let message = String(value.message);
+    if (/invite/i.test(String(action || "")) && target) {
+      message = message.split(String(target)).join("").replace(/\s{2,}/g, " ").replace(/^[\s·,:;–—-]+|[\s·,:;–—-]+$/g, "");
+    }
+    return message || "Invitation recorded";
+  }
   const ignored = new Set(["success", "target", "message", "timestamp", "actorUid", "actorEmail"]);
   const entries = Object.entries(value).filter(([key, item]) => !ignored.has(key) && item !== "" && item !== null && item !== undefined);
   return entries.length ? entries.map(([key, item]) =>
@@ -3879,7 +3939,7 @@ async function loadAuditTrail() {
       '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
       '</td><td><div class="audit-actor"><span>' + escapeHtml(e.actorEmail || e.actorUid || "—") + '</span><span class="sp-account-role ' + (String(e.actorRole || "").toLowerCase() === "employee" ? "employee" : "") + '">' + escapeHtml(String(e.actorRole || "unknown").toUpperCase()) + '</span></div></td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
       '</td><td>' + escapeHtml(e.target || "—") +
-      '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details)) + '</td></tr>'
+      '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details, e.target, e.action)) + '</td></tr>'
     ).join("") : '<tr><td colspan="5">No audit events recorded yet.</td></tr>';
     if (container) container.scrollLeft = 0;
     setMsg("auditMessage", "Audit trail updated.");
