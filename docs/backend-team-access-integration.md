@@ -9,34 +9,13 @@ Branch: `feature/backend-team-access`
 
 Neither file has been deployed. Do not replace the live Apps Script or Worker yet.
 
-## Required Apps Script router integration
+## Apps Script router integration now prepared
 
-Add `backend/ShopPilot-TeamAccess.gs` as a new `.gs` file in the existing Apps Script project. Keep the current `Code.gs`, `CONFIG`, `doGet()`, Firebase verification and M-Pesa functions.
+The integrated template at `backend/ShopPilot-Code-TeamAccess.template.gs` already includes the context resolver, permission check, Team Access switch cases, and audit-write attempt after successful existing business mutations. It retains the uploaded source's existing product, sales, expense, settings, money-account and public problem-report functions.
 
-In `doPost(e)`, retain the existing JSON parsing, ID-token requirement, and:
+The template is **not a drop-in live replacement yet**: restore the real `CONFIG` values and `SUPPORT_EMAIL` privately from the current Apps Script project, and compare the template against the currently deployed Apps Script source before using it. Do not commit a configured copy to GitHub.
 
-```js
-const user = verifyFirebaseUser_(body.idToken);
-```
-
-Keep the `createShop` special case immediately after Firebase verification. For all other actions, replace the owner-only lookup:
-
-```js
-const ss = getShopSpreadsheet_(user.uid);
-if (!ss) {
-  throw new Error("No shop found. Please create your shop first.");
-}
-```
-
-with:
-
-```js
-const context = resolveShopContext_(user);
-const ss = context.ss;
-enforceActionPermission_(context, body.action);
-```
-
-Then add these cases to the existing `switch (body.action)`:
+The integrated router includes these Team Access cases:
 
 ```js
 case "getAccessProfile":
@@ -82,8 +61,8 @@ The module returns an access profile with `role` and a permission object, matchi
 
 ## Important work still required before activation
 
-1. **Wire audit events into the existing mutation flow.** The module creates an append-only Audit Log and provides `appendAuditEvent_`, but the existing router must call it after each successful business mutation. Do not claim all activity is audited until this is wired and verified.
-2. Add granular credit and finance permissions to the existing credit/finance routes as those implementations are added. The current module maps their planned actions, but it does not implement the Credit Accounts ledger or finance export/employee performance endpoints.
+1. Review audit coverage and add tests. The router now attempts append-only audit logging after successful existing business mutations and team-management changes. If audit writing fails, it returns a success response with an `auditWarning` so the browser does not blindly retry an already-completed sale or expense. This still needs live verification and broader event coverage.
+2. Add the Credit Accounts ledger and remaining Finance actions; they are not implemented by this PR.
 3. Resolve the existing Dashboard's role and permission handling against this profile response before deploying.
 4. Test owner access, invited employee first login, wrong email, UID rebind attempts, inactive employee, missing permissions, cross-shop access and all existing owner actions on a disposable test shop.
 5. Review Apps Script execution quotas and spreadsheet scale. Employee lookup currently scans the central registry's shop spreadsheets by invitation email; for larger deployments, add a server-managed employee-to-shop index with integrity checks.
