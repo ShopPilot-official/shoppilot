@@ -2297,7 +2297,7 @@ function getEmployeePerformance_(context, body) {
   if (context.role !== "owner") throw new Error("Only the shop owner can view employee performance.");
   const range = spDateRange_(body || {});
   const sh = spAuditSheet_(context.ss, false);
-  if (!sh || sh.getLastRow() < 2) return { employees: [], note: "Employee sales attribution begins after Team Access audit logging is enabled." };
+  if (!sh || sh.getLastRow() < 2) return { employees: [], note: "No employee audit activity is available for this period." };
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, SP_AUDIT_HEADERS.length).getValues();
   const byActor = {};
   rows.forEach(r => {
@@ -2305,13 +2305,19 @@ function getEmployeePerformance_(context, body) {
     const uid = String(r[2] || "");
     if (!uid || uid === context.uid || String(r[4]) !== "employee") return;
     if (body.actorUid && String(body.actorUid) !== uid) return;
-    if (!byActor[uid]) byActor[uid] = { uid: uid, email: String(r[3] || ""), activityCount: 0, salesActions: 0, expenseActions: 0, lastActiveAt: r[1] };
+    if (!byActor[uid]) byActor[uid] = {
+      uid: uid, email: String(r[3] || ""), activityCount: 0,
+      salesActions: 0, expenseActions: 0, lastActiveAt: r[1]
+    };
     byActor[uid].activityCount++;
     if (String(r[5]) === "addSale" || String(r[5]) === "addCreditSale") byActor[uid].salesActions++;
     if (String(r[5]) === "addExpense") byActor[uid].expenseActions++;
     if (new Date(r[1]).getTime() > new Date(byActor[uid].lastActiveAt).getTime()) byActor[uid].lastActiveAt = r[1];
   });
-  return { employees: Object.values(byActor), note: "These are audited action counts, not verified sales-value attribution. Historical transactions before audit logging are not included." };
+  return {
+    employees: Object.values(byActor),
+    note: "Activity counts are based on successful audited actions, not transaction value. Historical activity before audit logging is excluded."
+  };
 }
 
 
