@@ -220,12 +220,11 @@
     .page-subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
     .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .sp-account-identity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; max-width: 230px; }
-    .sp-account-email { color: var(--text); font-size: 11px; font-weight: 600; max-width: 230px; overflow-wrap: anywhere; text-align: right; }
     .sp-account-role { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; font-size: 9px; font-weight: 800; letter-spacing: .45px; background: rgba(16,185,129,.14); color: #10B981; border: 1px solid rgba(16,185,129,.28); }
     .sp-account-role.employee { background: rgba(59,130,246,.14); color: #60A5FA; border-color: rgba(59,130,246,.28); }
     .audit-actor { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
     .audit-actor > span:first-child { overflow-wrap: anywhere; }
-    @media (max-width: 600px) { .sp-account-identity { max-width: 145px; } .sp-account-email { max-width: 145px; font-size: 10px; } }
+    
 
     .status {
       background: rgba(16, 185, 129, 0.12);
@@ -750,7 +749,6 @@
         <button type="button" class="action-btn" onclick="openProblemReport()">⚑ Report a Problem</button>
         <button type="button" class="theme-btn" id="themeToggle" onclick="toggleTheme()">☀ Light</button>
         <div class="sp-account-identity" id="spAccountIdentity" aria-live="polite">
-          <span class="sp-account-email" id="spAccountEmail">Signed-in account</span>
           <span class="sp-account-role" id="spAccountRole">VERIFYING ROLE</span>
         </div>
         <div class="avatar" id="userAvatar" title="Signed-in account">M</div>
@@ -3463,9 +3461,7 @@ async function loadDashboardChart() {
 }
 
 function renderShopPilotIdentity(user, role) {
-  const emailEl = document.getElementById("spAccountEmail");
   const roleEl = document.getElementById("spAccountRole");
-  if (emailEl) emailEl.textContent = user?.email || "Signed-in account";
   if (roleEl) {
     const normalizedRole = String(role || "").toLowerCase();
     roleEl.textContent = normalizedRole === "owner" ? "SHOP OWNER" :
