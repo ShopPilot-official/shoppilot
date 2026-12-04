@@ -2412,15 +2412,30 @@ function createPaymentIntent_(uid, plan, phone) {
 }
 
 function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequestId) {
-  const sheet = getPaymentLogSheet_();
-  const values = sheet.getDataRange().getValues();
-  for (let i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === String(intentRef) && String(values[i][1]) === String(uid)) {
-      sheet.getRange(i + 1, 6, 1, 3).setValues([["PENDING", merchantRequestId || "", checkoutRequestId || ""]]);
+  const cleanCheckoutId = String(checkoutRequestId || "").trim();
+  if (!cleanCheckoutId) throw new Error("Safaricom checkout reference is missing.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getPaymentLogSheet_();
+    const values = sheet.getDataRange().getValues();
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]) !== String(intentRef) || String(values[i][1]) !== String(uid)) continue;
+      const status = String(values[i][5] || "");
+      const existingCheckoutId = String(values[i][7] || "");
+      if (status === "PAID") throw new Error("This payment intent has already been completed.");
+      if (status === "PENDING") {
+        if (existingCheckoutId === cleanCheckoutId) return { success: true, alreadySaved: true };
+        throw new Error("This payment intent already has a different pending checkout.");
+      }
+      if (status !== "CREATED") throw new Error("This payment intent cannot be updated from its current state.");
+      sheet.getRange(i + 1, 6, 1, 3).setValues([["PENDING", merchantRequestId || "", cleanCheckoutId]]);
       return { success: true };
     }
+    throw new Error("Payment request could not be found.");
+  } finally {
+    lock.releaseLock();
   }
-  throw new Error("Payment request could not be found.");
 }
 
 function completePaymentFromCallback_(body) {
@@ -2447,8 +2462,8 @@ function completePaymentFromCallback_(body) {
   const amount = Number(body.amount);
   const expectedAmount = Number(record[3]);
   if (!Number.isFinite(amount) || amount !== expectedAmount) throw new Error("Payment amount did not match the order.");
-  const paidPhone = String(body.phoneNumber || "").replace(/\\s+/g, "");
-  if (!paidPhone || paidPhone !== String(record[4]).replace(/\\s+/g, "")) throw new Error("Payment phone number did not match the order.");
+  const paidPhone = String(body.phoneNumber || "").replace(/\s+/g, "");
+  if (!paidPhone || paidPhone !== String(record[4]).replace(/\s+/g, "")) throw new Error("Payment phone number did not match the order.");
   const receipt = String(body.receipt || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{8,20}$/.test(receipt)) throw new Error("A valid M-Pesa receipt number is required.");
   // A provider receipt can activate only one intent, even if a callback is replayed.
