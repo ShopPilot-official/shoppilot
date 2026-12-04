@@ -2101,6 +2101,7 @@ function updateCreditCustomer_(ss, body) {
 }
 
 function addCreditSale_(ss, body, context) {
+  enforceSubscriptionLimit_(ss, "sales");
   const requestId = cleanText_(body.requestId, "request ID", 100);
   const customer = spFindCreditCustomer_(ss, body.customerId);
   if (String(customer.values[5] || "Active") !== "Active") throw new Error("This customer account is inactive.");
