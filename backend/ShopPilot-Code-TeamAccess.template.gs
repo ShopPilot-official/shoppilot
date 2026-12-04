@@ -2238,7 +2238,7 @@ function addCreditPayment_(ss, body, context) {
         entryId, requestId, paidAt, customerId, "PAYMENT_PENDING",
         amount, "", method, reference, notes, context.uid, context.email
       ]);
-      existingIndex = ledgerSheet.getLastRow() - 1;
+      existingIndex = ledgerSheet.getLastRow() - 2;
     }
 
     // Use a deterministic marker so a retry can detect whether the cash
