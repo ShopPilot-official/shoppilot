@@ -26,8 +26,13 @@ export default {
       });
     }
 
-    if (url.pathname === "/payments/callback" && request.method === "POST") {
-      return handleMpesaCallback(request, env, respond);
+    const callbackPrefix = "/payments/callback/";
+    if (url.pathname.startsWith(callbackPrefix) && request.method === "POST") {
+      const callbackToken = url.pathname.slice(callbackPrefix.length);
+      if (!/^[0-9a-f-]{36}$/i.test(callbackToken)) {
+        return respond({ ResultCode: 0, ResultDesc: "Callback authorization failed." }, 403);
+      }
+      return handleMpesaCallback(request, env, respond, callbackToken);
     }
 
     if (request.method !== "POST")
@@ -363,10 +368,13 @@ async function startMpesaCheckout(request, env, respond) {
       `${shortcode}${env.MPESA_PASSKEY}${timestamp}`
     );
 
+    if (!/^[0-9a-f-]{36}$/i.test(String(payment.callbackToken || ""))) {
+      throw new Error("Secure payment callback token is missing.");
+    }
     const callbackUrl = new URL(
-      "/payments/callback",
+      "/payments/callback/" + encodeURIComponent(payment.callbackToken),
       request.url
-    ).toString();
+    );
 
     const transactionType =
       env.MPESA_TRANSACTION_TYPE || "CustomerPayBillOnline";
@@ -380,7 +388,7 @@ async function startMpesaCheckout(request, env, respond) {
       PartyA: phone,
       PartyB: String(env.MPESA_PARTY_B || shortcode),
       PhoneNumber: phone,
-      CallBackURL: callbackUrl,
+      CallBackURL: callbackUrl.toString(),
       AccountReference: "ShopPilot",
       TransactionDesc: plan === "yearly"
         ? "ShopPilot Pro Yearly"
@@ -442,7 +450,7 @@ async function startMpesaCheckout(request, env, respond) {
   }
 }
 
-async function handleMpesaCallback(request, env, respond) {
+async function handleMpesaCallback(request, env, respond, callbackToken) {
   try {
     const body = await request.json();
     const callback = body?.Body?.stkCallback;
@@ -519,6 +527,7 @@ async function handleMpesaCallback(request, env, respond) {
       body: JSON.stringify({
         action: "completePayment",
         callbackSecret: env.MPESA_CALLBACK_SECRET,
+        callbackToken: callbackToken,
         checkoutRequestId,
         success,
         amount: getMeta("Amount"),

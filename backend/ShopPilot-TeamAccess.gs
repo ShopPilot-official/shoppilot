@@ -252,14 +252,10 @@ function inviteTeamMember_(context, body, actor) {
 
 function updateTeamPermissions_(context, body) {
   if (context.role !== "owner") throw new Error("Only the shop owner can change team permissions.");
-  const row = Number(body.rowNumber);
-  if (!Number.isInteger(row) || row < 2) throw new Error("Invalid team member.");
-  const sh = spTeamSheet_(context.ss, false);
-  if (!sh || row > sh.getLastRow()) throw new Error("Team member was not found.");
-  const email = String(sh.getRange(row, 3).getValue() || "");
-  if (!email) throw new Error("Team member was not found.");
   const email = String(body.email || "").trim().toLowerCase();
+  const sh = spTeamSheet_(context.ss, false);
   if (!email) throw new Error("Team member email is required.");
+  if (!sh) throw new Error("Team member was not found.");
   const last = sh.getLastRow();
   const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, SP_TEAM_HEADERS.length).getValues();
   const index = rows.findIndex(r => String(r[2] || "").trim().toLowerCase() === email);
@@ -320,16 +316,3 @@ function getAuditTrail_(context, body) {
   })) };
 }
 
-function getFinanceSummary_(context) {
-  const sales = getSalesForShop_(context.ss);
-  const expenses = getExpensesForShop_(context.ss);
-  const accounts = getAccountsForShop_(context.ss);
-  return {
-    revenue: sales.totalSales,
-    grossProfit: sales.totalGrossProfit,
-    expenses: expenses.totalExpenses,
-    netResult: money_(sales.totalGrossProfit - expenses.totalExpenses),
-    accountBalances: accounts.accounts,
-    note: "Financial figures are calculated from transactions recorded in ShopPilot; they are not independently verified bank or M-Pesa balances."
-  };
-}

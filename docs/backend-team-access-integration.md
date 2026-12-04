@@ -1,107 +1,59 @@
-# ShopPilot backend Team Access integration
+# ShopPilot backend integration — Team Access, Credit and Finance
 
-Branch: `feature/backend-team-access`
+Branch: feature/backend-team-access
 
-## Files added
+## Integrated Apps Script source
 
-- `backend/ShopPilot-TeamAccess.gs` — isolated Apps Script module. It does not replace the existing `Code.gs` or contain your live CONFIG values.
-- `worker/ShopPilot-Worker-TeamAccess.js` — copy of the existing Worker v2.2 with the five Team Access routes added and health version changed to 2.3.
+`backend/ShopPilot-Code-TeamAccess.template.gs` is a consolidated source template based on the uploaded ShopPilot Apps Script source, with Team Access, audit, Credit Accounts, Finance and subscription handlers added.
 
-Neither file has been deployed. Do not replace the live Apps Script or Worker yet.
+**It is not a drop-in production replacement.** CONFIG values and SUPPORT_EMAIL are placeholders. Restore the live values privately from the current Apps Script project, compare every section against the deployed source, and test with a disposable shop. Never commit live credentials or spreadsheet IDs.
 
-## Required Apps Script router integration
+## Worker source
 
-Add `backend/ShopPilot-TeamAccess.gs` as a new `.gs` file in the existing Apps Script project. Keep the current `Code.gs`, `CONFIG`, `doGet()`, Firebase verification and M-Pesa functions.
+`worker/ShopPilot-Worker-TeamAccess.js` is a prepared Worker copy with Team Access, Credit Accounts, Audit and Finance routes. It retains the M-Pesa checkout and callback functions in the source supplied for this branch. The live Worker has not been checked byte-for-byte against this copy. Keep all deployed environment variables and secrets unchanged.
 
-In `doPost(e)`, retain the existing JSON parsing, ID-token requirement, and:
+## Team Access security
 
-```js
-const user = verifyFirebaseUser_(body.idToken);
-```
+- Owner identity comes from the central registry UID.
+- Employee identity comes from Firebase-verified email, bound to a Firebase UID at first sign-in.
+- Active status and permissions are re-read from the private Team Members sheet on each request.
+- Shop scope is resolved server-side; browser-supplied shop IDs, UIDs, roles and permissions are not authoritative.
+- Employee actions use explicit permissions and default-deny for unmapped actions.
+- Team administration, subscription purchase and ownership/payment-credential management remain owner-only.
+- Employee membership lookup currently scans shop spreadsheets in the central registry. This may not scale to a large number of shops.
 
-Keep the `createShop` special case immediately after Firebase verification. For all other actions, replace the owner-only lookup:
+## Credit Accounts
 
-```js
-const ss = getShopSpreadsheet_(user.uid);
-if (!ss) {
-  throw new Error("No shop found. Please create your shop first.");
-}
-```
+- Customer records and the credit ledger are stored in per-shop sheets.
+- Sale prices and stock are read from the shop's Products sheet.
+- The unpaid amount increases customer liability; the amount paid at checkout is already recorded on the sale and is not double-counted in the credit ledger.
+- Credit-sale request IDs are reserved before writing the sale. A timeout can leave a PENDING row that requires manual reconciliation against Sales before retry.
+- Repayments reduce the ledger balance and are also recorded as money received in Money & Accounts. They are collections, not new revenue.
+- The dashboard credit mutations require an online connection; they are not put into the offline retry queue.
 
-with:
+## Audit & Finance
 
-```js
-const context = resolveShopContext_(user);
-const ss = context.ss;
-enforceActionPermission_(context, body.action);
-```
+- Successful router mutations attempt to append an audit event with server timestamp and verified actor.
+- If audit writing fails after a mutation, the API returns success with an auditWarning so the browser does not blindly repeat the completed sale or expense.
+- Audit logs are application-level append-only, not tamper-proof: spreadsheet owners/editors can still change the underlying sheet.
+- Finance summary distinguishes sales revenue, cost of goods, expenses, outstanding credit sales and repayments collected.
+- Employee performance reports audited activity counts, not sales-value attribution. Historical transactions are not reliably assigned to individual employees.
+- Finance values are derived from ShopPilot records, not independently verified bank or M-Pesa balances.
 
-Then add these cases to the existing `switch (body.action)`:
+## Subscription and M-Pesa
 
-```js
-case "getAccessProfile":
-  data = getAccessProfile_(context);
-  break;
+- Subscription status exposes the existing Starter/Pro trial and usage model.
+- Starter limits are 25 products, 100 sales/month and 100 expenses/month; Pro has no limits.
+- Monthly/yearly payment intents use the existing Daraja checkout flow.
+- Callback completion requires the private Apps Script Script Property MPESA_CALLBACK_SECRET and validates the stored checkout, amount, phone and receipt before activation.
+- Do not alter the live Worker environment or callback secret as part of this source review.
 
-case "getTeamData":
-  data = getTeamData_(context);
-  break;
+## Before merge or deployment
 
-case "inviteTeamMember":
-  message = inviteTeamMember_(context, body, user).message;
-  break;
+1. Compare the full template with the currently deployed Apps Script project and restore placeholders privately.
+2. Compare the branch Worker with the live Worker, preserving the live M-Pesa environment and routes.
+3. Run owner/employee, cross-shop, permission, credit-limit, partial-payment, idempotency, audit, finance and subscription tests on a disposable shop.
+4. Run Daraja sandbox success, cancellation, duplicate callback and mismatch tests.
+5. Verify all existing products, sales, expenses, reports, settings and money-account features still work.
 
-case "updateTeamPermissions":
-  message = updateTeamPermissions_(context, body).message;
-  break;
-
-case "updateTeamMemberStatus":
-  message = updateTeamMemberStatus_(context, body).message;
-  break;
-
-case "getAuditTrail":
-  data = getAuditTrail_(context, body);
-  break;
-
-case "getFinanceSummary":
-  data = getFinanceSummary_(context);
-  break;
-```
-
-The module returns an access profile with `role` and a permission object, matching the dashboard's `/access/profile` expectation. Team invitation, permission update and status requests accept the dashboard's existing `email` and `permissions` object payloads.
-
-## Authorization behavior
-
-- Owner identity is derived from the existing registry UID.
-- Employees are matched to an invitation by the email returned by Firebase after server-side token verification. A verified email is bound to one Firebase UID on first sign-in.
-- An employee's active status and permissions are re-read from the shop's private Team Members sheet for every request. Deactivation therefore blocks the next request.
-- Shop spreadsheet selection comes from the server-side registry/membership records, never a browser-supplied shop ID.
-- Owner-only team management remains owner-only.
-- Employee permissions use a default-deny mapping. Unmapped actions are denied until deliberately assigned a permission.
-- Employee permissions do not include subscription/payment credential management or shop ownership actions.
-
-## Important work still required before activation
-
-1. **Wire audit events into the existing mutation flow.** The module creates an append-only Audit Log and provides `appendAuditEvent_`, but the existing router must call it after each successful business mutation. Do not claim all activity is audited until this is wired and verified.
-2. Add granular credit and finance permissions to the existing credit/finance routes as those implementations are added. The current module maps their planned actions, but it does not implement the Credit Accounts ledger or finance export/employee performance endpoints.
-3. Resolve the existing Dashboard's role and permission handling against this profile response before deploying.
-4. Test owner access, invited employee first login, wrong email, UID rebind attempts, inactive employee, missing permissions, cross-shop access and all existing owner actions on a disposable test shop.
-5. Review Apps Script execution quotas and spreadsheet scale. Employee lookup currently scans the central registry's shop spreadsheets by invitation email; for larger deployments, add a server-managed employee-to-shop index with integrity checks.
-
-## Worker routes added
-
-- `POST /access/profile` → `getAccessProfile`
-- `POST /team/data` → `getTeamData`
-- `POST /team/invite` → `inviteTeamMember`
-- `POST /team/permissions/update` → `updateTeamPermissions`
-- `POST /team/member/status` → `updateTeamMemberStatus`
-
-The Worker continues to authenticate the Firebase bearer token and forward the ID token to Apps Script. Existing routes, Daraja checkout and callback functions are unchanged in the prepared copy.
-
-## Security and deployment
-
-- Never commit the real Apps Script `CONFIG` values, Firebase API key, spreadsheet IDs, or payment secrets to GitHub.
-- Keep the existing Worker environment variables and secrets unchanged.
-- Do not deploy until the router integration, audit wiring, permission coverage, and source review are complete.
-- Keep the existing Apps Script Web App URL and Worker URL when deploying a reviewed version.
-- This is source preparation only; it is not live or tested.
+Neither Apps Script nor Worker has been deployed by these source changes.
