@@ -36,6 +36,7 @@ const SP_PERMISSION_KEYS = [
 const SP_ACTION_PERMISSION = {
   getDashboardData: "dashboard.view",
   getDashboardChartData: "dashboard.view",
+  getDashboardChartData: "dashboard.view",
   getProducts: "products.view", addProduct: "products.create",
   editProduct: "products.update", deleteProduct: "products.delete",
   getSales: "sales.view", addSale: "sales.create",
@@ -320,16 +321,3 @@ function getAuditTrail_(context, body) {
   })) };
 }
 
-function getFinanceSummary_(context) {
-  const sales = getSalesForShop_(context.ss);
-  const expenses = getExpensesForShop_(context.ss);
-  const accounts = getAccountsForShop_(context.ss);
-  return {
-    revenue: sales.totalSales,
-    grossProfit: sales.totalGrossProfit,
-    expenses: expenses.totalExpenses,
-    netResult: money_(sales.totalGrossProfit - expenses.totalExpenses),
-    accountBalances: accounts.accounts,
-    note: "Financial figures are calculated from transactions recorded in ShopPilot; they are not independently verified bank or M-Pesa balances."
-  };
-}
