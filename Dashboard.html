@@ -1910,7 +1910,7 @@ async function apiCall(path, payload = {}) {
     const uid = spUidFromToken(token || fallbackToken);
     if (SP_NETWORK_ONLY_PATHS.has(path)) {
       if (!navigator.onLine) throw new Error("This action requires an internet connection.");
-      return await spSend(path, payload, spRequestId());
+      return await spSend(path, payload, payload.requestId || spRequestId());
     }
     if (SP_READ_PATHS.has(path)) {
       if (!navigator.onLine) {
@@ -3608,6 +3608,8 @@ window.addEventListener("load", function() {
    CREDIT ACCOUNTS + AUDIT & FINANCE UI
    ============================================================ */
 let shopPilotCreditCustomers = [];
+let spCreditSaleRequestId = "";
+let spCreditPaymentRequestId = "";
 
 function spCreditOptions() {
   const options = '<option value="">Choose customer</option>' + shopPilotCreditCustomers
@@ -3675,10 +3677,12 @@ async function addCreditCustomer(event) {
 
 async function addCreditSale(event) {
   event.preventDefault();
+  if (!spCreditSaleRequestId) spCreditSaleRequestId = spRequestId();
   const button = event.submitter;
   if (button) button.disabled = true;
   try {
     const response = await apiCall("/credits/sale/add", {
+      requestId: spCreditSaleRequestId,
       customerId: document.getElementById("creditSaleCustomer").value,
       items: [{ sku: document.getElementById("creditSaleSku").value.trim(), quantity: Number(document.getElementById("creditSaleQty").value) }],
       amountPaidNow: Number(document.getElementById("creditSalePaid").value || 0),
@@ -3687,6 +3691,7 @@ async function addCreditSale(event) {
     });
     setMsg("creditSaleMessage", response.message || "Credit sale recorded.");
     document.getElementById("creditSaleForm").reset();
+    spCreditSaleRequestId = "";
     await loadCreditAccounts();
   } catch (error) { setMsg("creditSaleMessage", error.message, true); }
   finally { if (button) button.disabled = false; }
@@ -3694,10 +3699,12 @@ async function addCreditSale(event) {
 
 async function addCreditPayment(event) {
   event.preventDefault();
+  if (!spCreditPaymentRequestId) spCreditPaymentRequestId = spRequestId();
   const button = event.submitter;
   if (button) button.disabled = true;
   try {
     const response = await apiCall("/credits/payment/add", {
+      requestId: spCreditPaymentRequestId,
       customerId: document.getElementById("creditPaymentCustomer").value,
       amount: Number(document.getElementById("creditPaymentAmount").value),
       paymentMethod: document.getElementById("creditPaymentMethod").value,
@@ -3705,6 +3712,7 @@ async function addCreditPayment(event) {
     });
     setMsg("creditPaymentMessage", response.message || "Payment recorded.");
     document.getElementById("creditPaymentForm").reset();
+    spCreditPaymentRequestId = "";
     await loadCreditAccounts();
     await loadAccounts();
   } catch (error) { setMsg("creditPaymentMessage", error.message, true); }
