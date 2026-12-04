@@ -3119,6 +3119,115 @@ async function saveAccountReconciliation() {
   } finally { if (btn) btn.disabled = false; }
 }
 
+const TEAM_PERMISSION_KEYS = ["dashboard.view","products.view","products.create","products.update","products.delete","sales.view","sales.create","sales.update","sales.delete","expenses.view","expenses.create","expenses.update","expenses.delete","reports.view","reports.export","accounts.view","accounts.create","accounts.reconcile","credits.view","credits.create_customer","credits.update_customer","credits.create_sale","credits.record_payment","credits.view_ledger","audit.view_all","finance.view","finance.export","finance.employee_performance","settings.view","settings.update"];
+
+function collectTeamPermissions(containerId) {
+  const root = document.getElementById(containerId);
+  const permissions = {};
+  if (!root) return permissions;
+  root.querySelectorAll("[data-team-permission]").forEach(input => {
+    permissions[input.dataset.teamPermission] = input.checked === true;
+  });
+  return permissions;
+}
+
+function showTeamMessage(id, message, isError=false) {
+  const element = document.getElementById(id);
+  if (!element) return;
+  element.textContent = message || "";
+  element.style.color = isError ? "var(--red)" : "var(--green)";
+}
+
+async function loadTeamMembers() {
+  const table = document.getElementById("teamMembersBody");
+  if (table) table.innerHTML = '<tr><td colspan="4">Loading team members…</td></tr>';
+  try {
+    const response = await apiCall("/team/data");
+    const members = response.data?.members || [];
+    if (!table) return;
+    if (!members.length) {
+      table.innerHTML = '<tr><td colspan="4"><div class="empty-state">No team members invited yet.</div></td></tr>';
+      return;
+    }
+    table.innerHTML = members.map(member => {
+      const email = String(member.email || "");
+      const encoded = encodeURIComponent(email);
+      const status = String(member.status || "Invited");
+      const nextStatus = status.toLowerCase() === "inactive" ? "active" : "inactive";
+      const actionLabel = nextStatus === "active" ? "Reactivate" : "Deactivate";
+      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + '</td><td><button type="button" class="secondary-btn" data-team-status="' + nextStatus + '" data-team-email="' + encoded + '">' + actionLabel + '</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
+    }).join("");
+    table.querySelectorAll("[data-team-status]").forEach(button => {
+      button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
+    });
+    table.querySelectorAll("[data-team-edit]").forEach(button => {
+      button.addEventListener("click", () => {
+        const email = decodeURIComponent(button.dataset.teamEdit);
+        const member = members.find(item => String(item.email).toLowerCase() === email.toLowerCase());
+        const field = document.getElementById("teamPermissionEmail");
+        if (field) field.value = email;
+        document.querySelectorAll("#teamEditPermissions [data-team-permission]").forEach(input => {
+          input.checked = member?.permissions?.[input.dataset.teamPermission] === true;
+        });
+        document.getElementById("teamPermissionsForm")?.scrollIntoView({behavior:"smooth",block:"start"});
+      });
+    });
+  } catch (error) {
+    if (table) table.innerHTML = '<tr><td colspan="4">' + escapeHtml(error.message || "Could not load team members.") + '</td></tr>';
+  }
+}
+
+async function inviteTeamMember(event) {
+  event.preventDefault();
+  const button = document.getElementById("teamInviteBtn");
+  if (button) button.disabled = true;
+  showTeamMessage("teamInviteMessage", "Saving invitation…");
+  try {
+    const email = document.getElementById("teamInviteEmail")?.value.trim() || "";
+    const name = document.getElementById("teamInviteName")?.value.trim() || "";
+    const permissions = collectTeamPermissions("teamInvitePermissions");
+    if (!TEAM_PERMISSION_KEYS.some(key => permissions[key] === true)) throw new Error("Select at least one permission.");
+    const response = await apiCall("/team/invite", {email, name, permissions});
+    showTeamMessage("teamInviteMessage", response.message || "Invitation saved.");
+    document.getElementById("teamInviteForm")?.reset();
+    await loadTeamMembers();
+  } catch (error) {
+    showTeamMessage("teamInviteMessage", error.message || "Could not invite employee.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function saveTeamPermissions(event) {
+  event.preventDefault();
+  const button = document.getElementById("teamPermissionsBtn");
+  if (button) button.disabled = true;
+  showTeamMessage("teamPermissionsMessage", "Updating permissions…");
+  try {
+    const email = document.getElementById("teamPermissionEmail")?.value.trim() || "";
+    const permissions = collectTeamPermissions("teamEditPermissions");
+    if (!TEAM_PERMISSION_KEYS.some(key => permissions[key] === true)) throw new Error("Select at least one permission.");
+    const response = await apiCall("/team/permissions/update", {email, permissions});
+    showTeamMessage("teamPermissionsMessage", response.message || "Permissions updated.");
+    await loadTeamMembers();
+  } catch (error) {
+    showTeamMessage("teamPermissionsMessage", error.message || "Could not update permissions.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function changeTeamMemberStatus(email, status) {
+  if (!confirm((status === "inactive" ? "Deactivate " : "Reactivate ") + email + "?")) return;
+  try {
+    const response = await apiCall("/team/member/status", {email, status});
+    showTeamMessage("teamMembersMessage", response.message || "Team member updated.");
+    await loadTeamMembers();
+  } catch (error) {
+    showTeamMessage("teamMembersMessage", error.message || "Could not update team member.", true);
+  }
+}
+
 async function loadSettings() {
   try {
     const res = await apiCall("/settings/data");
