@@ -139,6 +139,7 @@ function doPost(e) {
         break;
 
       case "addProduct":
+        enforceSubscriptionLimit_(ss, "products");
         message = addNewProductForShop_(
           ss,
           body.sku,
@@ -152,10 +153,12 @@ function doPost(e) {
         break;
 
       case "addSale":
+        enforceSubscriptionLimit_(ss, "sales");
         message = recordNewSaleForShop_(ss, body).message;
         break;
 
       case "addExpense":
+        enforceSubscriptionLimit_(ss, "expenses");
         message = recordNewExpenseForShop_(
           ss,
           body.category,
