@@ -2118,7 +2118,8 @@ function addCreditSale_(ss, body, context) {
     if (!Number.isInteger(qty)) throw new Error("Sale quantities must be whole numbers.");
     const row = productRows.find(r => String(r[0]).trim().toLowerCase() === sku.toLowerCase());
     if (!row) throw new Error("Product " + sku + " was not found.");
-    total += qty * validNumber_(row[4], "selling price", 0.01);
+    const unitPrice = validNumber_(row[4], "selling price", 0.01);
+    total += qty * unitPrice;
     return { sku: sku, quantity: qty, price: unitPrice };
   });
   total = money_(total);
