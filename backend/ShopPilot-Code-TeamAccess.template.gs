@@ -2395,8 +2395,10 @@ function getPaymentLogSheet_() {
   let sheet = registry.getSheetByName("ShopPilot Payments");
   if (!sheet) {
     sheet = registry.insertSheet("ShopPilot Payments");
-    sheet.getRange("A1:K1").setValues([["Intent Ref", "UID", "Plan", "Amount", "Phone", "Status", "Merchant Request ID", "Checkout Request ID", "Created At", "Receipt", "Result Code"]]);
+    sheet.getRange("A1:L1").setValues([["Intent Ref", "UID", "Plan", "Amount", "Phone", "Status", "Merchant Request ID", "Checkout Request ID", "Created At", "Receipt", "Result Code", "Callback Token SHA-256"]]);
     sheet.setFrozenRows(1);
+  } else if (!sheet.getRange("L1").getValue()) {
+    sheet.getRange("L1").setValue("Callback Token SHA-256");
   }
   return sheet;
 }
@@ -2407,8 +2409,9 @@ function createPaymentIntent_(uid, plan, phone) {
   if (!/^0[17]\d{8}$/.test(cleanPhone) && !/^254[17]\d{8}$/.test(cleanPhone)) throw new Error("Enter a valid Kenyan M-Pesa number.");
   const amount = plan === "yearly" ? 2990 : 299;
   const ref = Utilities.getUuid();
-  getPaymentLogSheet_().appendRow([ref, uid, plan, amount, cleanPhone, "CREATED", "", "", new Date(), "", ""]);
-  return { intentRef: ref, amount: amount, phone: cleanPhone, plan: plan };
+  const callbackToken = Utilities.getUuid();
+  getPaymentLogSheet_().appendRow([ref, uid, plan, amount, cleanPhone, "CREATED", "", "", new Date(), "", "", hashPaymentCallbackToken_(callbackToken)]);
+  return { intentRef: ref, amount: amount, phone: cleanPhone, plan: plan, callbackToken: callbackToken };
 }
 
 function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequestId) {
@@ -2438,6 +2441,15 @@ function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequest
   }
 }
 
+function hashPaymentCallbackToken_(token) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(token || ""),
+    Utilities.Charset.UTF_8
+  );
+  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/, "");
+}
+
 function completePaymentFromCallback_(body) {
   const expected = PropertiesService.getScriptProperties().getProperty("MPESA_CALLBACK_SECRET");
   if (!expected || !body.callbackSecret || body.callbackSecret !== expected) throw new Error("Payment callback authorization failed.");
@@ -2445,7 +2457,8 @@ function completePaymentFromCallback_(body) {
   lock.waitLock(20000);
   try {
   const checkoutId = String(body.checkoutRequestId || "");
-  if (!checkoutId) throw new Error("Payment reference is missing.");
+  const callbackToken = String(body.callbackToken || "");
+  if (!checkoutId || !callbackToken) throw new Error("Payment reference or callback token is missing.");
   const sheet = getPaymentLogSheet_();
   const values = sheet.getDataRange().getValues();
   let index = -1;
@@ -2454,9 +2467,13 @@ function completePaymentFromCallback_(body) {
   const record = values[index];
   if (record[5] === "PAID") return { status: "PAID", message: "Payment already processed." };
   if (record[5] !== "PENDING") throw new Error("This payment is not in a pending state and cannot activate a subscription.");
+  if (!record[11] || hashPaymentCallbackToken_(callbackToken) !== String(record[11])) {
+    throw new Error("Payment callback token is invalid or has already been used.");
+  }
   if (body.success !== true) {
     sheet.getRange(index + 1, 6).setValue("FAILED");
     sheet.getRange(index + 1, 11).setValue(String(body.resultCode || "FAILED"));
+    sheet.getRange(index + 1, 12).clearContent();
     return { status: "FAILED" };
   }
   const amount = Number(body.amount);
@@ -2473,6 +2490,7 @@ function completePaymentFromCallback_(body) {
   if (!ss) throw new Error("Shop account could not be located for this payment.");
   activateProSubscription_(ss, String(record[2]), checkoutId, receipt);
   sheet.getRange(index + 1, 6, 1, 6).setValues([["PAID", record[6], checkoutId, record[8], receipt, "0"]]);
+  sheet.getRange(index + 1, 12).clearContent();
   return { status: "PAID", receipt: receipt };
   } finally {
     lock.releaseLock();
