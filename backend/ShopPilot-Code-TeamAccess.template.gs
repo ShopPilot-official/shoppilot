@@ -2094,7 +2094,8 @@ function updateCreditCustomer_(ss, body) {
   const name = body.name === undefined ? String(found.values[1]) : cleanText_(body.name, "customer name", 100);
   const phone = body.phone === undefined ? String(found.values[2] || "") : String(body.phone || "").trim().slice(0, 40);
   const limit = body.creditLimit === undefined ? Number(found.values[3]) || 0 : validNumber_(body.creditLimit, "credit limit", 0);
-  const status = body.status === undefined ? String(found.values[5] || "Active") : String(body.status);\n  if (!["Active", "Inactive"].includes(status)) throw new Error("Choose a valid customer status.");
+  const status = body.status === undefined ? String(found.values[5] || "Active") : String(body.status);
+  if (!["Active", "Inactive"].includes(status)) throw new Error("Choose a valid customer status.");
   const balance = spCreditBalance_(spCreditLedgerRows_(ss), body.customerId).balance;
   if (limit > 0 && limit < balance) throw new Error("Credit limit cannot be lower than the customer's current outstanding balance.");
   spCreditCustomers_(ss).getRange(found.row, 2, 1, 5).setValues([[name, phone, money_(limit), found.values[4], status]]);
