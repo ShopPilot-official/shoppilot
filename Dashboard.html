@@ -3394,6 +3394,7 @@ async function startShopPilotDashboard() {
     }
 
     let verifiedOnline = false;
+    let accessRole = "";
     if (navigator.onLine && token) {
       try {
         const verificationResponse = await fetch(WORKER_BASE + "/auth/verify", {
@@ -3415,7 +3416,20 @@ async function startShopPilotDashboard() {
       }
     }
 
+    if (verifiedOnline) {
+      const profileResponse = await apiCall("/access/profile");
+      accessRole = profileResponse?.data?.role || "";
+      if (accessRole !== "owner" && accessRole !== "employee") {
+        throw new Error("This account does not have an active ShopPilot shop membership.");
+      }
+      try { localStorage.setItem("shoppilot_access_role_" + uid, accessRole); } catch (_) {}
+    }
+
     if (!verifiedOnline) {
+      try { accessRole = localStorage.getItem("shoppilot_access_role_" + uid) || ""; } catch (_) {}
+      if (accessRole !== "owner") {
+        throw new Error("Team accounts need an internet connection. Offline access is available only to the shop owner.");
+      }
       let previouslyVerified = "";
       try { previouslyVerified = localStorage.getItem("shoppilot_verified_uid_v1") || ""; } catch (_) {}
       const requiredCaches = ["/settings/data", "/dashboard/data", "/products/data"];
