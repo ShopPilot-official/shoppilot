@@ -1597,7 +1597,6 @@ const SP_PERMISSION_KEYS = [
 const SP_ACTION_PERMISSION = {
   getDashboardData: "dashboard.view",
   getDashboardChartData: "dashboard.view",
-  getDashboardChartData: "dashboard.view",
   getProducts: "products.view", addProduct: "products.create",
   editProduct: "products.update", deleteProduct: "products.delete",
   getSales: "sales.view", addSale: "sales.create",
@@ -1816,8 +1815,8 @@ function updateTeamPermissions_(context, body) {
   if (context.role !== "owner") throw new Error("Only the shop owner can change team permissions.");
   const email = String(body.email || "").trim().toLowerCase();
   const sh = spTeamSheet_(context.ss, false);
-  if (!email || !sh) throw new Error("Team member was not found.");
   if (!email) throw new Error("Team member email is required.");
+  if (!sh) throw new Error("Team member was not found.");
   const last = sh.getLastRow();
   const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, SP_TEAM_HEADERS.length).getValues();
   const index = rows.findIndex(r => String(r[2] || "").trim().toLowerCase() === email);
