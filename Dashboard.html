@@ -667,6 +667,11 @@
       #receiptModalContent, #receiptModalContent * { visibility: visible; }
       #receiptModalContent { position: absolute; left: 0; top: 0; width: 100%; }
     }
+    .sp-presence { display:inline-flex; align-items:center; gap:6px; margin-left:7px; font-size:11px; font-weight:700; white-space:nowrap; }
+    .sp-presence-dot { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--muted); }
+    .sp-presence.online { color:var(--green); } .sp-presence.online .sp-presence-dot { background:var(--green); }
+    .sp-presence.away { color:var(--amber); } .sp-presence.away .sp-presence-dot { background:var(--amber); }
+    .sp-presence.offline { color:var(--muted); } .sp-presence.offline .sp-presence-dot { background:var(--muted); }
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1471,7 +1476,7 @@
       </div>
       <div class="panel">
         <h3>Team members</h3>
-        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody id="teamMembersBody"><tr><td colspan="4">Load team members when connected.</td></tr></tbody></table></div>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Access / presence</th><th>Actions</th></tr></thead><tbody id="teamMembersBody"><tr><td colspan="4">Load team members when connected.</td></tr></tbody></table></div>
         <p id="teamMembersMessage" class="status-msg"></p>
       </div>
       <div class="panel">
@@ -1743,7 +1748,7 @@ const SP_WRITE_PATHS = new Set([
   "/credits/sale/add", "/credits/payment/add"
 ]);
 const SP_NETWORK_ONLY_PATHS = new Set([
-  "/finance/export", "/credits/customer/add", "/credits/customer/update",
+  "/team/presence/ping", "/finance/export", "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add",
   "/team/invite", "/team/permissions/update", "/team/member/status"
 ]);
@@ -2216,7 +2221,10 @@ function navToAction(page, targetId) {
   });
 }
 
+let spTeamPresenceRefreshTimer = null;
+
 function showPage(page, element) {
+  if (spTeamPresenceRefreshTimer) { clearInterval(spTeamPresenceRefreshTimer); spTeamPresenceRefreshTimer = null; }
   document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
   const selectedPage = document.getElementById(page);
   if (selectedPage) selectedPage.classList.add("active");
@@ -2248,7 +2256,10 @@ function showPage(page, element) {
   if (page === "sales") { loadProducts(); loadSales(); updateLiveTimestamp(); }
   if (page === "expenses") loadExpenses();
   if (page === "reports") loadReports();
-  if (page === "team") loadTeamMembers();
+  if (page === "team") {
+    loadTeamMembers();
+    spTeamPresenceRefreshTimer = setInterval(() => loadTeamMembers(true), 30000);
+  }
   if (page === "credits") loadCreditAccounts();
   if (page === "audit") { loadFinanceSummary(); loadAuditTrail(); loadEmployeePerformance(); }
   if (page === "accounts") loadAccounts();
@@ -3257,9 +3268,36 @@ function showTeamMessage(id, message, isError=false) {
   element.style.color = isError ? "var(--red)" : "var(--green)";
 }
 
-async function loadTeamMembers() {
+function spTeamPresence(member) {
+  if (String(member.status || "").toLowerCase() !== "active") return null;
+  const stamp = member.lastSeen ? new Date(member.lastSeen) : null;
+  if (!stamp || Number.isNaN(stamp.getTime())) return { label: "Offline", className: "offline", lastSeenLabel: "No recent activity recorded" };
+  const age = Math.max(0, Date.now() - stamp.getTime());
+  const label = age <= 90000 ? "Online" : age <= 300000 ? "Away" : "Offline";
+  return { label, className: label.toLowerCase(), lastSeenLabel: stamp.toLocaleString() };
+}
+
+let spEmployeePresenceTimer = null;
+let spEmployeeLastActivityAt = Date.now();
+function spStartEmployeePresence() {
+  if (spEmployeePresenceTimer) clearInterval(spEmployeePresenceTimer);
+  spEmployeeLastActivityAt = Date.now();
+  const markActivity = () => { spEmployeeLastActivityAt = Date.now(); };
+  ["pointerdown", "keydown", "touchstart", "mousemove"].forEach(type =>
+    window.addEventListener(type, markActivity, { passive: true })
+  );
+  const ping = async () => {
+    if (!navigator.onLine || document.visibilityState !== "visible" || Date.now() - spEmployeeLastActivityAt > 120000) return;
+    try { await spSend("/team/presence/ping", {}, spRequestId()); }
+    catch (error) { console.debug("ShopPilot presence ping skipped:", error.message); }
+  };
+  ping();
+  spEmployeePresenceTimer = setInterval(ping, 30000);
+}
+
+async function loadTeamMembers(silent = false) {
   const table = document.getElementById("teamMembersBody");
-  if (table) table.innerHTML = '<tr><td colspan="4">Loading team members…</td></tr>';
+  if (table && !silent) table.innerHTML = '<tr><td colspan="4">Loading team members…</td></tr>';
   try {
     const response = await apiCall("/team/data");
     const members = response.data?.members || [];
@@ -3270,7 +3308,8 @@ async function loadTeamMembers() {
       const email = String(member.email || "");
       const encoded = encodeURIComponent(email);
       const status = String(member.status || "Invited");
-      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + '</td><td><button type="button" class="secondary-btn" data-team-status="inactive" data-team-email="' + encoded + '">Deactivate</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
+      const presence = spTeamPresence(member);
+      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + (presence ? ' <span class="sp-presence ' + presence.className + '" title="Last active: ' + escapeHtml(presence.lastSeenLabel) + '"><span class="sp-presence-dot"></span>' + presence.label + '</span>' : '') + '</td><td><button type="button" class="secondary-btn" data-team-status="inactive" data-team-email="' + encoded + '">Deactivate</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
     }).join("") : '<tr><td colspan="4"><div class="empty-state">No active team members.</div></td></tr>';
 
     const inactiveTable = document.getElementById("inactiveTeamMembersBody");
@@ -3612,6 +3651,7 @@ async function startShopPilotDashboard() {
     }
 
     renderShopPilotIdentity(firebaseUser, accessRole);
+    if (verifiedOnline && accessRole === "employee") spStartEmployeePresence();
     applyTheme(document.documentElement.getAttribute("data-theme"));
     await loadSettings();
 
