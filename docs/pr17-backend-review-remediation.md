@@ -23,9 +23,10 @@ Branch: feature/backend-team-access
 ## Additional hardening in this review
 - Employee membership resolution now fails closed when a verified email is associated with multiple shops; it will not silently choose the first registry match.
 - Credit sales and repayments are blocked for a customer with an unresolved `PENDING` credit-sale reservation.
-- M-Pesa callback activation is serialized with a script lock and checks the exact order amount, normalized phone, valid receipt format, and receipt reuse. The callback URL currently carries the shared Worker secret as a query parameter; this is a bearer credential that may appear in edge/provider logs. Replace it with a per-payment, one-time callback token before production use.
+- M-Pesa callbacks now use a per-payment random token in the callback path. Apps Script stores only its SHA-256 hash and clears it after a successful or failed finalization. The Worker still authenticates its internal Apps Script completion request with the shared callback secret. Callback activation is serialized and checks the exact order amount, normalized phone, valid receipt format, and receipt reuse. The per-payment URL token remains a bearer credential while pending; keep edge/provider URL logging restricted.
 - Dashboard Credit Accounts now includes an edit action for customer name, phone, credit limit and active/inactive status.
 - Fixed an escaped-whitespace regex in payment callback phone comparison and made payment-intent checkout-reference updates lock-protected and idempotent.
+- Replaced the shared secret in the externally registered callback URL with a per-payment UUID token; only its hash is stored in the payment log and the token is invalidated after finalization.
 - Rechecked the current branch: 37 Worker API routes map to Apps Script switch cases; all 60 permission controls in the dashboard use known server permission keys; dashboard script blocks, Worker and Apps Script template pass JavaScript syntax parsing; no duplicate HTML IDs were found.
 
 ## Still not production-ready
