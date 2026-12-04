@@ -2183,7 +2183,9 @@ function showPage(page, element) {
   if (page === "sales") { loadProducts(); loadSales(); updateLiveTimestamp(); }
   if (page === "expenses") loadExpenses();
   if (page === "reports") loadReports();
-  if (page === "team") loadTeamMembers();\n  if (page === "credits") loadCreditAccounts();\n  if (page === "audit") { loadFinanceSummary(); loadAuditTrail(); loadEmployeePerformance(); }
+  if (page === "team") loadTeamMembers();
+  if (page === "credits") loadCreditAccounts();
+  if (page === "audit") { loadFinanceSummary(); loadAuditTrail(); loadEmployeePerformance(); }
   if (page === "accounts") loadAccounts();
   if (page === "settings") loadSettings();
 }
