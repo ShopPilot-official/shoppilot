@@ -2157,6 +2157,9 @@ function addCreditSale_(ss, body, context) {
   try {
     const ledgerRows = spCreditLedgerRows_(ss);
     if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This credit sale request was already processed or is being processed.");
+    if (ledgerRows.some(r => String(r[3]) === String(body.customerId) && String(r[4]) === "PENDING")) {
+      throw new Error("This customer has a credit sale awaiting reconciliation. Resolve the pending sale before creating another credit sale.");
+    }
     const current = spCreditBalance_(ledgerRows, body.customerId).balance;
     const limit = Number(customer.values[3]) || 0;
     if (limit > 0 && current + total - paidNow > limit) throw new Error("This sale would exceed the customer's credit limit.");
