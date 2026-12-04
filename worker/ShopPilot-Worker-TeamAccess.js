@@ -27,6 +27,10 @@ export default {
     }
 
     if (url.pathname === "/payments/callback" && request.method === "POST") {
+      const callbackSecret = url.searchParams.get("secret") || "";
+      if (!env.MPESA_CALLBACK_SECRET || callbackSecret !== env.MPESA_CALLBACK_SECRET) {
+        return respond({ ResultCode: 0, ResultDesc: "Callback authorization failed." }, 403);
+      }
       return handleMpesaCallback(request, env, respond);
     }
 
@@ -366,7 +370,8 @@ async function startMpesaCheckout(request, env, respond) {
     const callbackUrl = new URL(
       "/payments/callback",
       request.url
-    ).toString();
+    );
+    callbackUrl.searchParams.set("secret", env.MPESA_CALLBACK_SECRET);
 
     const transactionType =
       env.MPESA_TRANSACTION_TYPE || "CustomerPayBillOnline";
@@ -380,7 +385,7 @@ async function startMpesaCheckout(request, env, respond) {
       PartyA: phone,
       PartyB: String(env.MPESA_PARTY_B || shortcode),
       PhoneNumber: phone,
-      CallBackURL: callbackUrl,
+      CallBackURL: callbackUrl.toString(),
       AccountReference: "ShopPilot",
       TransactionDesc: plan === "yearly"
         ? "ShopPilot Pro Yearly"
