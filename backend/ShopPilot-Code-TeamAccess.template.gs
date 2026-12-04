@@ -67,6 +67,13 @@ function doPost(e) {
 
     const body = JSON.parse(e.postData.contents);
 
+    // Daraja callback completion is authenticated with the private Apps Script
+    // Script Property and is not exposed as a browser-authenticated action.
+    if (body.action === "completePayment") {
+      const result = completePaymentFromCallback_(body);
+      return jsonResponse_({ success: true, data: result });
+    }
+
     if (!body.idToken) {
       throw new Error("Authentication required.");
     }
@@ -2132,20 +2139,15 @@ function addCreditSale_(ss, body, context) {
   const sales = getSalesForShop_(ss).sales.filter(x => x.customerName === saleCustomerName);
   const sale = sales.sort((a, b) => b.rowNumber - a.rowNumber)[0];
   const creditAmount = money_(total - paidNow);
-  if (creditAmount > 0) {
-    spCreditLedger_(ss).appendRow([
-      Utilities.getUuid(), requestId, new Date(), body.customerId, "CREDIT_SALE",
-      creditAmount, sale ? sale.saleId : "", "", "", String(body.notes || "").slice(0, 200),
-      context.uid, context.email
-    ]);
-  }
-  if (paidNow > 0) {
-    spCreditLedger_(ss).appendRow([
-      Utilities.getUuid(), requestId + ":paid", new Date(), body.customerId, "PAYMENT",
-      paidNow, sale ? sale.saleId : "", String(body.paymentMethod || "Cash"), "",
-      "Paid at point of sale", context.uid, context.email
-    ]);
-  }
+  // Store the unpaid liability only. The paid-at-checkout portion is
+  // already represented by the sale's amountPaid field and must not reduce
+  // the credit ledger balance a second time. A zero-value entry preserves
+  // idempotency for a fully paid transaction.
+  spCreditLedger_(ss).appendRow([
+    Utilities.getUuid(), requestId, new Date(), body.customerId, "CREDIT_SALE",
+    creditAmount, sale ? sale.saleId : "", "", "", String(body.notes || "").slice(0, 200),
+    context.uid, context.email
+  ]);
   return { success: true, message: saleResult.message || "Credit sale recorded." };
 }
 
@@ -2186,7 +2188,7 @@ function getCreditLedger_(ss, body) {
       notes: String(r[9] || ""), balance: money_(Math.max(0, balance))
     };
   });
-  return { customerId: customerId, entries: entries.reverse(), balance: money_(Math.max(0, balance)) };
+  return { customerId: customerId, entries: entries, balance: money_(Math.max(0, balance)) };
 }
 
 function getCreditStatement_(ss, body) {
@@ -2229,15 +2231,27 @@ function getFinanceSummary_(context, body) {
     const method = String(s.paymentMethod || "Unassigned");
     paymentMethods[method] = (paymentMethods[method] || 0) + paid;
   });
+  const creditRows = spCreditLedgerRows_(ss).filter(r =>
+    String(r[4]) === "PAYMENT" && spWithinRange_(r[2], range)
+  );
+  let creditRepayments = 0;
+  creditRows.forEach(r => {
+    const amount = Number(r[5]) || 0;
+    creditRepayments += amount;
+    const method = String(r[7] || "Other");
+    paymentMethods[method] = (paymentMethods[method] || 0) + amount;
+  });
   const expenseTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const grossProfit = money_(revenue - cogs);
   return {
     period: { from: body.from || null, to: body.to || null },
     revenue: money_(revenue), costOfGoodsSold: money_(cogs), grossProfit: grossProfit,
     expenses: money_(expenseTotal), netResult: money_(grossProfit - expenseTotal),
-    cashReceived: money_(cashReceived), outstandingCreditSales: money_(revenue - cashReceived),
+    cashReceived: money_(cashReceived), creditRepayments: money_(creditRepayments),
+    totalCashCollections: money_(cashReceived + creditRepayments),
+    outstandingCreditSales: money_(revenue - cashReceived),
     paymentMethods: Object.keys(paymentMethods).reduce((o, k) => { o[k] = money_(paymentMethods[k]); return o; }, {}),
-    note: "Revenue includes sales recorded in the selected period, including unpaid credit sales. Credit repayments are cash collection, not new revenue. Cash and provider balances are not independently verified."
+    note: "Revenue includes sales recorded in the selected period, including unpaid credit sales. Credit repayments are cash collections, not new revenue. Cash and provider balances are not independently verified."
   };
 }
 
@@ -2278,4 +2292,89 @@ function getEmployeePerformance_(context, body) {
     if (new Date(r[1]).getTime() > new Date(byActor[uid].lastActiveAt).getTime()) byActor[uid].lastActiveAt = r[1];
   });
   return { employees: Object.values(byActor), note: "These are audited action counts, not verified sales-value attribution. Historical transactions before audit logging are not included." };
+}
+
+
+/* ============================================================
+   18. SUBSCRIPTION LIMITS AND VERIFIED M-PESA PAYMENTS
+   ============================================================ */
+function enforceSubscriptionLimit_(ss, type) {
+  const sub = getSubscriptionForShop_(ss);
+  if (sub.isPro) return;
+  const limits = { products: 25, sales: 100, expenses: 100 };
+  const usage = { products: sub.usage.products, sales: sub.usage.salesThisMonth, expenses: sub.usage.expensesThisMonth };
+  if (usage[type] >= limits[type]) throw new Error("Starter plan limit reached. Upgrade to ShopPilot Pro to continue.");
+}
+
+function activateProSubscription_(ss, plan, checkoutId, receipt) {
+  const sheet = initializeSubscription_(ss);
+  if (checkoutId && String(sheet.getRange("H2").getValue()) === String(checkoutId)) return;
+  const now = new Date();
+  const end = new Date(now.getTime() + (plan === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000);
+  sheet.getRange("A2:G2").setValues([[plan === "yearly" ? "Pro Yearly" : "Pro Monthly", "active", "", "", now, end, now]]);
+  sheet.getRange("H2:I2").setValues([[checkoutId || "", receipt || ""]]);
+}
+
+function getPaymentLogSheet_() {
+  const registry = SpreadsheetApp.openById(CONFIG.REGISTRY_ID);
+  let sheet = registry.getSheetByName("ShopPilot Payments");
+  if (!sheet) {
+    sheet = registry.insertSheet("ShopPilot Payments");
+    sheet.getRange("A1:K1").setValues([["Intent Ref", "UID", "Plan", "Amount", "Phone", "Status", "Merchant Request ID", "Checkout Request ID", "Created At", "Receipt", "Result Code"]]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function createPaymentIntent_(uid, plan, phone) {
+  if (!["monthly", "yearly"].includes(plan)) throw new Error("Choose a valid Pro subscription plan.");
+  const cleanPhone = String(phone || "").replace(/\s+/g, "");
+  if (!/^0[17]\d{8}$/.test(cleanPhone) && !/^254[17]\d{8}$/.test(cleanPhone)) throw new Error("Enter a valid Kenyan M-Pesa number.");
+  const amount = plan === "yearly" ? 2990 : 299;
+  const ref = Utilities.getUuid();
+  getPaymentLogSheet_().appendRow([ref, uid, plan, amount, cleanPhone, "CREATED", "", "", new Date(), "", ""]);
+  return { intentRef: ref, amount: amount, phone: cleanPhone, plan: plan };
+}
+
+function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequestId) {
+  const sheet = getPaymentLogSheet_();
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0]) === String(intentRef) && String(values[i][1]) === String(uid)) {
+      sheet.getRange(i + 1, 6, 1, 3).setValues([["PENDING", merchantRequestId || "", checkoutRequestId || ""]]);
+      return { success: true };
+    }
+  }
+  throw new Error("Payment request could not be found.");
+}
+
+function completePaymentFromCallback_(body) {
+  const expected = PropertiesService.getScriptProperties().getProperty("MPESA_CALLBACK_SECRET");
+  if (!expected || !body.callbackSecret || body.callbackSecret !== expected) throw new Error("Payment callback authorization failed.");
+  const checkoutId = String(body.checkoutRequestId || "");
+  if (!checkoutId) throw new Error("Payment reference is missing.");
+  const sheet = getPaymentLogSheet_();
+  const values = sheet.getDataRange().getValues();
+  let index = -1;
+  for (let i = 1; i < values.length; i++) if (String(values[i][7]) === checkoutId) { index = i; break; }
+  if (index < 0) throw new Error("Payment request was not found.");
+  const record = values[index];
+  if (record[5] === "PAID") return { status: "PAID", message: "Payment already processed." };
+  if (body.success !== true) {
+    sheet.getRange(index + 1, 6).setValue("FAILED");
+    sheet.getRange(index + 1, 11).setValue(String(body.resultCode || "FAILED"));
+    return { status: "FAILED" };
+  }
+  const amount = Number(body.amount);
+  const expectedAmount = Number(record[3]);
+  if (!Number.isFinite(amount) || amount !== expectedAmount) throw new Error("Payment amount did not match the order.");
+  const paidPhone = String(body.phoneNumber || "");
+  if (paidPhone && paidPhone !== String(record[4])) throw new Error("Payment phone number did not match the order.");
+  const receipt = String(body.receipt || "");
+  if (!receipt) throw new Error("M-Pesa receipt number is missing.");
+  const ss = getShopSpreadsheet_(String(record[1]));
+  if (!ss) throw new Error("Shop account could not be located for this payment.");
+  activateProSubscription_(ss, String(record[2]), checkoutId, receipt);
+  sheet.getRange(index + 1, 6, 1, 6).setValues([["PAID", record[6], checkoutId, record[8], receipt, "0"]]);
+  return { status: "PAID", receipt: receipt };
 }
