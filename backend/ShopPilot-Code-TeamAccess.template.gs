@@ -1731,9 +1731,11 @@ function resolveShopContext_(user) {
       uid: user.uid, email: user.email, permissions: SP_PERMISSION_KEYS.slice() };
   }
 
-  // Employee path: locate only a pending/active invitation for the verified
-  // email. UID is bound on first verified sign-in and cannot later be swapped.
+  // Fail closed if an email is invited to multiple shops. A future shop
+  // selector must use a server-issued membership identifier, not a client
+  // supplied spreadsheet ID.
   const email = String(user.email).trim().toLowerCase();
+  const matches = [];
   for (let i = 0; i < rows.length; i++) {
     const spreadsheetId = rows[i][3];
     if (!spreadsheetId) continue;
@@ -1745,45 +1747,54 @@ function resolveShopContext_(user) {
     for (let j = 0; j < data.length; j++) {
       const row = data[j];
       if (String(row[2] || "").trim().toLowerCase() !== email) continue;
-
       const status = String(row[3] || "").trim();
-      if (status === "Inactive" || status === "Removed") {
-        throw new Error("Your ShopPilot team access is inactive. Contact the shop owner.");
+      if (status === "Invited" || status === "Active" ||
+          status === "Inactive" || status === "Removed") {
+        matches.push({ ss: ss, sheet: sh, row: row, rowNumber: j + 2, status: status });
       }
-      if (status !== "Invited" && status !== "Active") continue;
-
-      const storedUid = String(row[0] || "").trim();
-      if (storedUid && storedUid !== String(user.uid)) {
-        throw new Error("This invitation is already linked to another account.");
-      }
-
-      const lock = LockService.getScriptLock();
-      lock.waitLock(20000);
-      try {
-        const liveRow = j + 2;
-        const currentUid = String(sh.getRange(liveRow, 1).getValue() || "").trim();
-        const currentStatus = String(sh.getRange(liveRow, 4).getValue() || "").trim();
-        if (currentUid && currentUid !== String(user.uid)) {
-          throw new Error("This invitation is already linked to another account.");
-        }
-        if (currentStatus === "Inactive" || currentStatus === "Removed") {
-          throw new Error("Your ShopPilot team access is inactive. Contact the shop owner.");
-        }
-        sh.getRange(liveRow, 1).setValue(user.uid);
-        sh.getRange(liveRow, 4).setValue("Active");
-        sh.getRange(liveRow, 8).setValue(new Date());
-      } finally {
-        lock.releaseLock();
-      }
-
-      let permissions = [];
-      try { permissions = JSON.parse(String(row[4] || "[]")); } catch (_) {}
-      return { ss: ss, role: "employee", uid: user.uid, email: user.email,
-        memberRow: j + 2, permissions: permissions.filter(p => SP_PERMISSION_KEYS.includes(p)) };
     }
   }
 
-  throw new Error("No shop membership was found for this account.");
+  if (!matches.length) throw new Error("No shop membership was found for this account.");
+  if (matches.length > 1) {
+    throw new Error("This email is associated with more than one shop. Ask the shop owners to resolve duplicate invitations before signing in.");
+  }
+
+  const match = matches[0];
+  if (match.status === "Inactive" || match.status === "Removed") {
+    throw new Error("Your ShopPilot team access is inactive. Contact the shop owner.");
+  }
+
+  const storedUid = String(match.row[0] || "").trim();
+  if (storedUid && storedUid !== String(user.uid)) {
+    throw new Error("This invitation is already linked to another account.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const currentUid = String(match.sheet.getRange(match.rowNumber, 1).getValue() || "").trim();
+    const currentStatus = String(match.sheet.getRange(match.rowNumber, 4).getValue() || "").trim();
+    if (currentUid && currentUid !== String(user.uid)) {
+      throw new Error("This invitation is already linked to another account.");
+    }
+    if (currentStatus === "Inactive" || currentStatus === "Removed") {
+      throw new Error("Your ShopPilot team access is inactive. Contact the shop owner.");
+    }
+    if (currentStatus !== "Invited" && currentStatus !== "Active") {
+      throw new Error("This invitation is no longer active.");
+    }
+    match.sheet.getRange(match.rowNumber, 1).setValue(user.uid);
+    match.sheet.getRange(match.rowNumber, 4).setValue("Active");
+    match.sheet.getRange(match.rowNumber, 8).setValue(new Date());
+  } finally {
+    lock.releaseLock();
+  }
+
+  let permissions = [];
+  try { permissions = JSON.parse(String(match.row[4] || "[]")); } catch (_) {}
+  return { ss: match.ss, role: "employee", uid: user.uid, email: user.email,
+    memberRow: match.rowNumber, permissions: permissions.filter(p => SP_PERMISSION_KEYS.includes(p)) };
 }
 
 function enforceActionPermission_(context, action) {
