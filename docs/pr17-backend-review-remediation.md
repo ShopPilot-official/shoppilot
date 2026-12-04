@@ -14,6 +14,10 @@ Branch: feature/backend-team-access
 ## Static checks performed
 - Confirmed each of the 12 Worker action mappings for subscription, credit, audit and finance has a corresponding Apps Script switch case and handler.
 - Confirmed the integrated source contains the payment-intent, callback verification and subscription activation functions.
+- Fixed a missing Apps Script router mapping for `createPaymentIntent` and `updatePaymentIntent`; both are owner-only by default and now have matching Worker routes.
+- Compared the branch Worker with the Worker source uploaded on 2026-12-04: the existing route, Firebase authentication, checkout and callback code is retained; the branch adds Team Access, Credit Accounts, Audit & Finance routes and updates the health version. This comparison does not prove the uploaded file matches the live deployed Worker.
+- Static route check: all 37 Worker route actions have matching Apps Script switch cases. Dashboard script blocks and the integrated Apps Script template pass JavaScript syntax parsing.
+- Added a guard preventing repayments while a customer's credit-sale reservation remains `PENDING`; finance now reports current outstanding credit separately from period revenue.
 - Confirmed the duplicate permission key is gone.
 
 ## Still not production-ready
