@@ -23,8 +23,9 @@ Branch: feature/backend-team-access
 ## Additional hardening in this review
 - Employee membership resolution now fails closed when a verified email is associated with multiple shops; it will not silently choose the first registry match.
 - Credit sales and repayments are blocked for a customer with an unresolved `PENDING` credit-sale reservation.
-- M-Pesa callback requests are checked against the Worker secret before callback processing; callback activation is serialized with a script lock and checks the exact order amount, normalized phone, valid receipt format, and receipt reuse.
+- M-Pesa callback activation is serialized with a script lock and checks the exact order amount, normalized phone, valid receipt format, and receipt reuse. The callback URL currently carries the shared Worker secret as a query parameter; this is a bearer credential that may appear in edge/provider logs. Replace it with a per-payment, one-time callback token before production use.
 - Dashboard Credit Accounts now includes an edit action for customer name, phone, credit limit and active/inactive status.
+- Fixed an escaped-whitespace regex in payment callback phone comparison and made payment-intent checkout-reference updates lock-protected and idempotent.
 - Rechecked the current branch: 37 Worker API routes map to Apps Script switch cases; all 60 permission controls in the dashboard use known server permission keys; dashboard script blocks, Worker and Apps Script template pass JavaScript syntax parsing; no duplicate HTML IDs were found.
 
 ## Still not production-ready
