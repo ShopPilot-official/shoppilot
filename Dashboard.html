@@ -464,11 +464,19 @@
     .audit-table-container { overflow-x: auto; }
     .audit-table { width: 100%; min-width: 0; table-layout: fixed; }
     .audit-table th, .audit-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-    .audit-table th:nth-child(1) { width: 17%; }
-    .audit-table th:nth-child(2) { width: 19%; }
-    .audit-table th:nth-child(3) { width: 17%; }
-    .audit-table th:nth-child(4) { width: 14%; }
-    .audit-table th:nth-child(5) { width: 33%; }
+    .audit-table th:nth-child(1) { width: 16%; }
+    .audit-table th:nth-child(2) { width: 18%; }
+    .audit-table th:nth-child(3) { width: 15%; }
+    .audit-table th:nth-child(4) { width: 17%; }
+    .audit-table th:nth-child(5) { width: 34%; }
+    .audit-table td:nth-child(2), .audit-table td:nth-child(4) { overflow-wrap: anywhere; word-break: break-word; }
+    .account-identity { display:flex; flex-direction:column; align-items:flex-end; gap:3px; max-width:210px; min-width:0; }
+    .account-identity-email { color:var(--muted); font-size:11px; max-width:210px; overflow-wrap:anywhere; text-align:right; }
+    .account-role-badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.5px; background:rgba(16,185,129,.14); color:#34D399; }
+    .account-role-badge.employee { background:rgba(59,130,246,.14); color:#60A5FA; }
+    .audit-role-badge { display:inline-block; margin-left:6px; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:800; background:rgba(16,185,129,.14); color:#34D399; white-space:nowrap; }
+    .audit-role-badge.employee { background:rgba(59,130,246,.14); color:#60A5FA; }
+    @media (max-width: 760px) { .account-identity { display:none; } }
     .audit-table td.audit-details { color: var(--muted); line-height: 1.45; }
     @media (max-width: 760px) { .audit-table { min-width: 760px; table-layout: auto; } .audit-table th, .audit-table td { white-space: normal; } }
     .products-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -738,6 +746,7 @@
         <div class="status" id="connectionStatus">● Connected</div>
         <button type="button" class="action-btn" onclick="openProblemReport()">⚑ Report a Problem</button>
         <button type="button" class="theme-btn" id="themeToggle" onclick="toggleTheme()">☀ Light</button>
+        <div class="account-identity" id="accountIdentity" aria-live="polite"><span class="account-identity-email" id="accountIdentityEmail">Checking account…</span><span class="account-role-badge" id="accountRoleBadge">VERIFYING</span></div>
         <div class="avatar" id="userAvatar" title="Signed-in account">M</div>
         <button type="button" class="logout-btn" onclick="logoutShopPilot()">Log out</button>
       </div>
@@ -3447,6 +3456,17 @@ async function loadDashboardChart() {
   }
 }
 
+function setShopPilotIdentityBadge(email, role) {
+  const emailEl = document.getElementById("accountIdentityEmail");
+  const roleEl = document.getElementById("accountRoleBadge");
+  if (emailEl) emailEl.textContent = email || "Signed-in account";
+  if (roleEl) {
+    const normalized = String(role || "").toLowerCase();
+    roleEl.textContent = normalized === "owner" ? "SHOP OWNER" : normalized === "employee" ? "EMPLOYEE" : "ROLE UNKNOWN";
+    roleEl.classList.toggle("employee", normalized === "employee");
+  }
+}
+
 async function startShopPilotDashboard() {
   try {
     await authPersistence;
@@ -3490,10 +3510,12 @@ async function startShopPilotDashboard() {
         throw new Error("This account does not have an active ShopPilot shop membership.");
       }
       try { localStorage.setItem("shoppilot_access_role_" + uid, accessRole); } catch (_) {}
+      setShopPilotIdentityBadge(firebaseUser.email, accessRole);
     }
 
     if (!verifiedOnline) {
       try { accessRole = localStorage.getItem("shoppilot_access_role_" + uid) || ""; } catch (_) {}
+      setShopPilotIdentityBadge(firebaseUser.email, accessRole);
       if (accessRole !== "owner") {
         throw new Error("Team accounts need an internet connection. Offline access is available only to the shop owner.");
       }
@@ -3854,7 +3876,7 @@ async function loadAuditTrail() {
     const events = response.data?.events || [];
     body.innerHTML = events.length ? events.map(e =>
       '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
-      '</td><td>' + escapeHtml(e.actorEmail || e.actorUid || "—") +
+      '</td><td>' + escapeHtml(e.actorEmail || e.actorUid || "—") + (e.actorRole ? ' <span class="audit-role-badge ' + (String(e.actorRole).toLowerCase() === "employee" ? "employee" : "") + '">' + escapeHtml(String(e.actorRole).toUpperCase()) + '</span>' : "") +
       '</td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
       '</td><td>' + escapeHtml(e.target || "—") +
       '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details)) + '</td></tr>'
