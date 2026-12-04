@@ -2426,6 +2426,9 @@ function updatePaymentIntent_(uid, intentRef, checkoutRequestId, merchantRequest
 function completePaymentFromCallback_(body) {
   const expected = PropertiesService.getScriptProperties().getProperty("MPESA_CALLBACK_SECRET");
   if (!expected || !body.callbackSecret || body.callbackSecret !== expected) throw new Error("Payment callback authorization failed.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
   const checkoutId = String(body.checkoutRequestId || "");
   if (!checkoutId) throw new Error("Payment reference is missing.");
   const sheet = getPaymentLogSheet_();
@@ -2456,4 +2459,7 @@ function completePaymentFromCallback_(body) {
   activateProSubscription_(ss, String(record[2]), checkoutId, receipt);
   sheet.getRange(index + 1, 6, 1, 6).setValues([["PAID", record[6], checkoutId, record[8], receipt, "0"]]);
   return { status: "PAID", receipt: receipt };
+  } finally {
+    lock.releaseLock();
+  }
 }
