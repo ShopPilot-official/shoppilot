@@ -278,7 +278,8 @@ function doPost(e) {
       "addSale", "editSale", "deleteSale",
       "addExpense", "editExpense", "deleteExpense",
       "addMoneyEntry", "saveReconciliation",
-      "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",\n      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
+      "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",
+      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
     ];
     if (auditedActions.includes(body.action)) {
       try {
