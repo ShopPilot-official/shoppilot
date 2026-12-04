@@ -169,7 +169,7 @@ function enforceActionPermission_(context, action) {
 }
 
 function getAccessProfile_(context) {
-  return { role: context.role, permissions: context.permissions };
+  return { role: context.role, permissions: context.role === "owner" ? SP_PERMISSION_KEYS.reduce((out, key) => { out[key] = true; return out; }, {}) : context.permissions.reduce((out, key) => { out[key] = true; return out; }, {}) };
 }
 
 function getTeamData_(context) {
@@ -180,9 +180,20 @@ function getTeamData_(context) {
     .getValues().map((r, i) => ({
       rowNumber: i + 2, uid: String(r[0] || ""), name: String(r[1] || ""),
       email: String(r[2] || ""), status: String(r[3] || ""),
-      permissions: spParsePermissions_(r[4]), invitedAt: r[5], lastSeen: r[7]
+      permissions: spParsePermissions_(r[4]).reduce((out, key) => { out[key] = true; return out; }, {}),
+      invitedAt: r[5], lastSeen: r[7]
     }));
   return { members: members, permissionKeys: SP_PERMISSION_KEYS.slice() };
+}
+
+function spNormalizePermissions_(value) {
+  // Dashboard sends { "products.view": true, ... }; older API callers may
+  // send an array. Store a canonical array server-side.
+  const values = Array.isArray(value) ? value :
+    value && typeof value === "object"
+      ? Object.keys(value).filter(key => value[key] === true)
+      : [];
+  return Array.from(new Set(values.filter(p => SP_PERMISSION_KEYS.includes(p))));
 }
 
 function spParsePermissions_(value) {
@@ -198,8 +209,7 @@ function inviteTeamMember_(context, body, actor) {
   const email = cleanText_(body.email, "employee email", 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
   if (email === String(actor.email).toLowerCase()) throw new Error("The shop owner cannot be invited as an employee.");
-  const raw = Array.isArray(body.permissions) ? body.permissions : [];
-  const permissions = Array.from(new Set(raw.filter(p => SP_PERMISSION_KEYS.includes(p))));
+  const permissions = spNormalizePermissions_(body.permissions);
   const sh = spTeamSheet_(context.ss, true);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -245,24 +255,30 @@ function updateTeamPermissions_(context, body) {
   if (!sh || row > sh.getLastRow()) throw new Error("Team member was not found.");
   const email = String(sh.getRange(row, 3).getValue() || "");
   if (!email) throw new Error("Team member was not found.");
-  const permissions = Array.from(new Set((Array.isArray(body.permissions) ? body.permissions : [])
-    .filter(p => SP_PERMISSION_KEYS.includes(p))));
-  sh.getRange(row, 5).setValue(JSON.stringify(permissions));
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!email) throw new Error("Team member email is required.");
+  const last = sh.getLastRow();
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, SP_TEAM_HEADERS.length).getValues();
+  const index = rows.findIndex(r => String(r[2] || "").trim().toLowerCase() === email);
+  if (index < 0) throw new Error("Team member was not found.");
+  const permissions = spNormalizePermissions_(body.permissions);
+  sh.getRange(index + 2, 5).setValue(JSON.stringify(permissions));
   return { success: true, message: "Team permissions updated." };
 }
 
 function updateTeamMemberStatus_(context, body) {
   if (context.role !== "owner") throw new Error("Only the shop owner can change team member status.");
-  const row = Number(body.rowNumber);
-  const status = String(body.status || "");
-  if (!Number.isInteger(row) || row < 2 || !["Active", "Inactive"].includes(status)) {
-    throw new Error("Invalid team member status request.");
-  }
+  const email = String(body.email || "").trim().toLowerCase();
+  const requested = String(body.status || "").toLowerCase();
+  const status = requested === "active" ? "Active" : requested === "inactive" ? "Inactive" : "";
+  if (!email || !status) throw new Error("Invalid team member status request.");
   const sh = spTeamSheet_(context.ss, false);
-  if (!sh || row > sh.getLastRow() || !sh.getRange(row, 3).getValue()) {
-    throw new Error("Team member was not found.");
-  }
-  sh.getRange(row, 4).setValue(status);
+  if (!sh) throw new Error("Team member was not found.");
+  const last = sh.getLastRow();
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, SP_TEAM_HEADERS.length).getValues();
+  const index = rows.findIndex(r => String(r[2] || "").trim().toLowerCase() === email);
+  if (index < 0) throw new Error("Team member was not found.");
+  sh.getRange(index + 2, 4).setValue(status);
   return { success: true, message: status === "Active"
     ? "Team member reactivated." : "Team member deactivated." };
 }
