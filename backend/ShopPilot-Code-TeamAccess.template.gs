@@ -2444,10 +2444,13 @@ function completePaymentFromCallback_(body) {
   const amount = Number(body.amount);
   const expectedAmount = Number(record[3]);
   if (!Number.isFinite(amount) || amount !== expectedAmount) throw new Error("Payment amount did not match the order.");
-  const paidPhone = String(body.phoneNumber || "");
-  if (paidPhone && paidPhone !== String(record[4])) throw new Error("Payment phone number did not match the order.");
-  const receipt = String(body.receipt || "");
-  if (!receipt) throw new Error("M-Pesa receipt number is missing.");
+  const paidPhone = String(body.phoneNumber || "").replace(/\\s+/g, "");
+  if (!paidPhone || paidPhone !== String(record[4]).replace(/\\s+/g, "")) throw new Error("Payment phone number did not match the order.");
+  const receipt = String(body.receipt || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{8,20}$/.test(receipt)) throw new Error("A valid M-Pesa receipt number is required.");
+  // A provider receipt can activate only one intent, even if a callback is replayed.
+  const duplicateReceipt = values.some((row, i) => i !== index && String(row[9] || "").trim().toUpperCase() === receipt);
+  if (duplicateReceipt) throw new Error("This M-Pesa receipt has already been used.");
   const ss = getShopSpreadsheet_(String(record[1]));
   if (!ss) throw new Error("Shop account could not be located for this payment.");
   activateProSubscription_(ss, String(record[2]), checkoutId, receipt);
