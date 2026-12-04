@@ -1666,14 +1666,19 @@ const SP_DB_VERSION = 1;
 const SP_READ_PATHS = new Set([
   "/dashboard/data", "/dashboard/chart-data", "/products/data",
   "/sales/data", "/expenses/data", "/reports/data",
-  "/settings/data", "/accounts/data", "/subscription/data",\n  "/credits/data", "/credits/ledger", "/credits/statement", "/audit/data",\n  "/finance/summary", "/finance/employee-performance"
+  "/settings/data", "/accounts/data", "/subscription/data",
+  "/credits/data", "/credits/ledger", "/credits/statement",
+  "/audit/data", "/finance/summary", "/finance/employee-performance"
 ]);
 const SP_WRITE_PATHS = new Set([
   "/products/add", "/products/edit", "/products/delete",
   "/sales/add", "/sales/edit", "/sales/delete",
   "/expenses/add", "/expenses/edit", "/expenses/delete",
-  "/settings/save", "/accounts/entry", "/accounts/reconcile",\n  "/credits/customer/add", "/credits/customer/update", "/credits/sale/add", "/credits/payment/add"
+  "/settings/save", "/accounts/entry", "/accounts/reconcile",
+  "/credits/customer/add", "/credits/customer/update",
+  "/credits/sale/add", "/credits/payment/add"
 ]);
+const SP_NETWORK_ONLY_PATHS = new Set(["/finance/export"]);
 let spDbPromise = null;
 let spSyncRunning = false;
 
@@ -1900,6 +1905,10 @@ async function apiCall(path, payload = {}) {
   try {
     const token = await getValidIdToken();
     const uid = spUidFromToken(token || fallbackToken);
+    if (SP_NETWORK_ONLY_PATHS.has(path)) {
+      if (!navigator.onLine) throw new Error("This action requires an internet connection.");
+      return await spSend(path, payload, spRequestId());
+    }
     if (SP_READ_PATHS.has(path)) {
       if (!navigator.onLine) {
         const cached = await spGetCached(uid, path);
@@ -1926,7 +1935,7 @@ async function apiCall(path, payload = {}) {
       }
     }
     if (!SP_WRITE_PATHS.has(path)) throw new Error("This action is not available offline.");
-    const requestId = spRequestId();
+    const requestId = payload.requestId || spRequestId();
     if (!navigator.onLine) return await spQueueWrite(uid, path, payload, requestId);
     try {
       return await spSend(path, payload, requestId);
