@@ -1,25 +1,30 @@
 # PR #17 backend review — remediation status
 
 Review date: 2026-12-04
-Branch: `feature/backend-team-access`
+Branch: feature/backend-team-access
 
-## Safe cleanup completed
-- Removed the duplicate `getDashboardChartData` permission-map key from both the integrated Apps Script template and standalone Team Access module.
-- Removed a redundant duplicate email validation branch in the integrated template.
+## Source changes prepared
+- Removed duplicate permission-map entry and redundant email validation.
+- Added Apps Script router cases and handlers for subscription status, Credit Accounts, finance summary/export and employee activity reporting.
+- Added per-shop Credit Customers and Credit Ledger sheets, server-calculated balances, customer credit limits, partial repayments, request-ID duplicate protection, and a visible pending state for interrupted credit-sale processing.
+- Added Starter/Pro subscription status and usage calculations, Starter usage checks on product/sale/expense creation, and the existing verified Daraja payment-intent/callback flow. Callback completion requires the Apps Script Script Property secret and validates amount, phone and receipt before activation.
+- Finance summary distinguishes sales revenue from cash collected and credit repayments. Employee performance reports audited action counts, not sales-value attribution.
+- Preserved the existing Worker checkout/callback source in the branch; no Worker replacement or deployment was performed.
 
-## Blocking issues — do not merge or deploy
+## Static checks performed
+- Confirmed each of the 12 Worker action mappings for subscription, credit, audit and finance has a corresponding Apps Script switch case and handler.
+- Confirmed the integrated source contains the payment-intent, callback verification and subscription activation functions.
+- Confirmed the duplicate permission key is gone.
 
-1. **The integrated Apps Script router is incomplete.** The Worker has routes for `/subscription/data`, all Credit Accounts endpoints, and Finance endpoints, but the Apps Script switch in the integrated template has no corresponding handlers. Requests routed to these actions will return `Unknown API action`. These endpoints must be implemented and tested before claiming the features work.
-2. **The template is not a drop-in replacement.** Its `CONFIG` values and support email are placeholders. The live values must only be restored privately in the existing Apps Script project; never commit secrets.
-3. **Team Access is not yet production-verified.** Employee lookup scans shop spreadsheets in the registry on each request. This needs bounded lookup/indexing and tests for multiple invitations, duplicate email membership, UID binding, deactivation, and cross-shop isolation.
-4. **Audit logging is not proven append-only.** The module appends events, but spreadsheet protections/retention and coverage need verification. Some actions and non-router changes may not be captured. Audit failures currently produce warnings after the business mutation has already succeeded.
-5. **Worker parity is unverified.** The Worker copy must be compared with the deployed Worker before replacement. Preserve the existing M-Pesa checkout and callback configuration and test callbacks independently.
-6. **No live integration tests have been run.** Use a disposable test shop and verify owner/employee behavior, permission denial, invitation binding, deactivation, every existing product/sales/expense/account action, and M-Pesa before deployment.
+## Still not production-ready
+1. Configuration and live-source parity: template CONFIG and SUPPORT_EMAIL remain placeholders. Compare against the deployed Apps Script source and restore live values privately; never commit secrets.
+2. Worker parity: the branch Worker is a prepared copy. It has not been compared byte-for-byte with the live deployed Worker. Keep all live environment variables and M-Pesa settings unchanged.
+3. No live integration tests: no disposable-shop tests have been run. Verify owner/employee access, cross-shop isolation, permissions, customer credit limits, partial repayments, duplicate requests, pending credit-sale recovery, subscriptions, successful/failed/duplicate Daraja callbacks, and all existing product/sales/expense/account flows.
+4. Credit-sale recovery: an interrupted sale can leave a visible PENDING ledger reservation. It must be reconciled against the Sales sheet before retrying; do not simply delete the reservation.
+5. Audit integrity: the application only appends events, but Google Sheets owners/editors can still alter the sheet. This is not tamper-proof immutable storage. Audit failures return a warning after the business mutation to avoid accidental duplicate retries.
+6. Employee lookup scale: employee membership resolution currently scans shop spreadsheets in the registry. This may become slow or exceed Apps Script quotas as the number of shops grows; add a trusted indexed lookup before scaling.
+7. Finance accuracy boundaries: existing sales are not consistently attributed to employees. Employee performance is therefore activity counts only. Historical credit repayment records begin when the Credit Ledger is introduced. Finance summary is based on recorded transactions, not verified provider balances.
+8. Frontend integration: backend routes are now present in the Apps Script template, but the dashboard Credit Accounts and Audit & Finance screens must be connected to these routes and tested before enabling controls. The subscription display uses the existing /subscription/data route; checkout remains the existing /subscription/checkout Worker route.
 
-## Required before merge
-- Implement missing subscription, credit and finance handlers (or remove routes/UI until implemented).
-- Review the full Apps Script and Worker diffs against the currently deployed versions.
-- Add a test plan and record successful disposable-shop test results.
-- Confirm all configuration values remain out of GitHub.
-
-**Status: NOT READY FOR REVIEW, MERGE, OR DEPLOYMENT.**
+## Status
+Backend handlers prepared; PR is not approved for merge or deployment until source parity, UI integration, and disposable-shop integration tests are complete.
