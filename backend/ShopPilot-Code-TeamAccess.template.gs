@@ -2181,10 +2181,19 @@ function addCreditPayment_(ss, body, context) {
     if (amount > balance) throw new Error("Payment cannot exceed the outstanding balance.");
     const method = cleanText_(body.paymentMethod, "payment method", 40);
     if (!["Cash", "M-Pesa", "Bank", "Other"].includes(method)) throw new Error("Choose a valid payment method.");
+    const paidAt = new Date();
+    const reference = String(body.reference || "").trim().slice(0, 80);
+    const notes = String(body.notes || "").trim().slice(0, 200);
     spCreditLedger_(ss).appendRow([
-      Utilities.getUuid(), requestId, new Date(), body.customerId, "PAYMENT",
-      amount, "", method, String(body.reference || "").slice(0, 80),
-      String(body.notes || "").slice(0, 200), context.uid, context.email
+      Utilities.getUuid(), requestId, paidAt, body.customerId, "PAYMENT",
+      amount, "", method, reference, notes, context.uid, context.email
+    ]);
+    // Reflect the repayment in Money & Accounts as a cash receipt. The
+    // credit ledger remains the source for customer liability; finance
+    // revenue is not increased by this collection.
+    getOrCreateMoneyLedger_(ss).appendRow([
+      paidAt, "IN", "Credit repayment", "Repayment from " + String(found.values[1]),
+      amount, method, reference, notes
     ]);
   } finally { lock.releaseLock(); }
   return { success: true, message: "Credit payment recorded." };
