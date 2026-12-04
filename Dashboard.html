@@ -3824,7 +3824,7 @@ function spAuditActionLabel(action) {
   const raw = String(action || "").trim();
   if (!raw) return "Activity";
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ")
-    .replace(/\\s+/g, " ").replace(/^\\w/, c => c.toUpperCase());
+    .replace(/\s+/g, " ").replace(/^\w/, c => c.toUpperCase());
 }
 
 function spAuditDetailsLabel(details) {
