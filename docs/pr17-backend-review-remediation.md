@@ -20,6 +20,13 @@ Branch: feature/backend-team-access
 - Added a guard preventing repayments while a customer's credit-sale reservation remains `PENDING`; finance now reports current outstanding credit separately from period revenue.
 - Confirmed the duplicate permission key is gone.
 
+## Additional hardening in this review
+- Employee membership resolution now fails closed when a verified email is associated with multiple shops; it will not silently choose the first registry match.
+- Credit sales and repayments are blocked for a customer with an unresolved `PENDING` credit-sale reservation.
+- M-Pesa callback requests are checked against the Worker secret before callback processing; callback activation is serialized with a script lock and checks the exact order amount, normalized phone, valid receipt format, and receipt reuse.
+- Dashboard Credit Accounts now includes an edit action for customer name, phone, credit limit and active/inactive status.
+- Rechecked the current branch: 37 Worker API routes map to Apps Script switch cases; all 60 permission controls in the dashboard use known server permission keys; dashboard script blocks, Worker and Apps Script template pass JavaScript syntax parsing; no duplicate HTML IDs were found.
+
 ## Still not production-ready
 1. Configuration and live-source parity: template CONFIG and SUPPORT_EMAIL remain placeholders. Compare against the deployed Apps Script source and restore live values privately; never commit secrets.
 2. Worker parity: the branch Worker is a prepared copy. It has not been compared byte-for-byte with the live deployed Worker. Keep all live environment variables and M-Pesa settings unchanged.
@@ -28,7 +35,7 @@ Branch: feature/backend-team-access
 5. Audit integrity: the application only appends events, but Google Sheets owners/editors can still alter the sheet. This is not tamper-proof immutable storage. Audit failures return a warning after the business mutation to avoid accidental duplicate retries.
 6. Employee lookup scale: employee membership resolution currently scans shop spreadsheets in the registry. This may become slow or exceed Apps Script quotas as the number of shops grows; add a trusted indexed lookup before scaling.
 7. Finance accuracy boundaries: existing sales are not consistently attributed to employees. Employee performance is therefore activity counts only. Historical credit repayment records begin when the Credit Ledger is introduced. Finance summary is based on recorded transactions, not verified provider balances.
-8. Frontend integration: backend routes are now present in the Apps Script template, but the dashboard Credit Accounts and Audit & Finance screens must be connected to these routes and tested before enabling controls. The subscription display uses the existing /subscription/data route; checkout remains the existing /subscription/checkout Worker route.
+8. Live integration and configuration: the dashboard routes are connected to the Worker contract, but this repository review cannot execute Apps Script against Google Sheets, Firebase, Cloudflare or Safaricom. CONFIG, SUPPORT_EMAIL, Apps Script Script Properties, Worker secrets and the deployed source must be reconciled privately before a controlled staging deployment. Test the subscription checkout and callback end-to-end before enabling paid upgrades.
 
 ## Status
-Backend handlers prepared; PR is not approved for merge or deployment until source parity, UI integration, and disposable-shop integration tests are complete.
+The branch contains the integrated dashboard, Worker routes and Apps Script template, with static syntax, route and permission-key checks completed. PR #17 remains a draft and is **not approved for merge or deployment**. Live source parity, private configuration restoration, disposable-shop tests, and M-Pesa staging tests remain mandatory. No production deployment has been performed.
