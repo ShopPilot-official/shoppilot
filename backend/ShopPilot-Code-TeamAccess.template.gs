@@ -193,6 +193,16 @@ function doPost(e) {
         data = getSubscriptionForShop_(ss);
         break;
 
+      // Subscription checkout actions are owner-only because they are not in
+      // the employee permission map. Identity comes from the verified token.
+      case "createPaymentIntent":
+        data = createPaymentIntent_(user.uid, body.plan, body.phone);
+        break;
+
+      case "updatePaymentIntent":
+        data = updatePaymentIntent_(user.uid, body.intentRef, body.checkoutRequestId, body.merchantRequestId);
+        break;
+
       case "getCreditAccounts":
         data = getCreditAccounts_(ss);
         break;
