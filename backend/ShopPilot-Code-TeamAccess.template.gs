@@ -2157,12 +2157,14 @@ function addCreditSale_(ss, body, context) {
     ]]);
     return { success: true, message: saleResult.message || "Credit sale recorded." };
   } catch (error) {
-    // Remove only the uncommitted reservation. If a sale write partially
-    // completed, leave a visible pending record for manual reconciliation.
+    // Keep the reservation PENDING on every ambiguous failure. Apps Script
+    // may have written some sale rows before an exception; retaining the
+    // reservation blocks duplicate retries until a human reconciles Sales.
     const row = spCreditLedger_(ss).getRange(reservationRow, 1, 1, SP_CREDIT_LEDGER_HEADERS.length).getValues()[0];
     if (String(row[4]) === "PENDING") {
-      spCreditLedger_(ss).getRange(reservationRow, 5).setValue("FAILED");
-      spCreditLedger_(ss).getRange(reservationRow, 10).setValue("Sale did not complete: " + String(error.message || error).slice(0, 160));
+      spCreditLedger_(ss).getRange(reservationRow, 10).setValue(
+        "Reconciliation required after error: " + String(error.message || error).slice(0, 150)
+      );
     }
     throw error;
   }
