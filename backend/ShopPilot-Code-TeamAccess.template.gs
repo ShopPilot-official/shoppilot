@@ -182,6 +182,50 @@ function doPost(e) {
         message = deleteExpenseForShop_(ss, body.rowNumber).message;
         break;
 
+      case "getSubscription":
+        data = getSubscriptionForShop_(ss);
+        break;
+
+      case "getCreditAccounts":
+        data = getCreditAccounts_(ss);
+        break;
+
+      case "addCreditCustomer":
+        message = addCreditCustomer_(ss, body).message;
+        break;
+
+      case "updateCreditCustomer":
+        message = updateCreditCustomer_(ss, body).message;
+        break;
+
+      case "addCreditSale":
+        message = addCreditSale_(ss, body, context).message;
+        break;
+
+      case "addCreditPayment":
+        message = addCreditPayment_(ss, body, context).message;
+        break;
+
+      case "getCreditLedger":
+        data = getCreditLedger_(ss, body);
+        break;
+
+      case "getCreditStatement":
+        data = getCreditStatement_(ss, body);
+        break;
+
+      case "getFinanceSummary":
+        data = getFinanceSummary_(context, body);
+        break;
+
+      case "exportFinanceReport":
+        data = exportFinanceReport_(context, body);
+        break;
+
+      case "getEmployeePerformance":
+        data = getEmployeePerformance_(context, body);
+        break;
+
       case "getAccessProfile":
         data = getAccessProfile_(context);
         break;
@@ -227,7 +271,7 @@ function doPost(e) {
       "addSale", "editSale", "deleteSale",
       "addExpense", "editExpense", "deleteExpense",
       "addMoneyEntry", "saveReconciliation",
-      "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus"
+      "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",\n      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
     ];
     if (auditedActions.includes(body.action)) {
       try {
@@ -1877,3 +1921,361 @@ function getAuditTrail_(context, body) {
   })) };
 }
 
+
+
+/* ============================================================
+   17. SUBSCRIPTIONS, CREDIT ACCOUNTS AND FINANCE
+   All records are scoped to the already-resolved private shop.
+   ============================================================ */
+
+function initializeSubscription_(ss) {
+  let sh = ss.getSheetByName("Subscription");
+  if (!sh) {
+    sh = ss.insertSheet("Subscription");
+    sh.getRange("A1:I1").setValues([[
+      "Plan", "Status", "Trial Start", "Trial End", "Period Start",
+      "Period End", "Updated At", "Last Payment Checkout ID", "Last Receipt"
+    ]]);
+    sh.setFrozenRows(1);
+  } else if (!sh.getRange("H1").getValue()) {
+    sh.getRange("H1:I1").setValues([["Last Payment Checkout ID", "Last Receipt"]]);
+  }
+  if (!sh.getRange("A2").getValue()) {
+    const now = new Date();
+    sh.getRange("A2:G2").setValues([[
+      "Starter", "trial", now, new Date(now.getTime() + 7 * 86400000),
+      "", "", now
+    ]]);
+  }
+  return sh;
+}
+
+function getSubscriptionForShop_(ss) {
+  const sh = initializeSubscription_(ss);
+  const row = sh.getRange("A2:G2").getValues()[0];
+  const now = new Date();
+  const plan = String(row[0] || "Starter");
+  const status = String(row[1] || "starter").toLowerCase();
+  const trialEnd = row[3] instanceof Date ? row[3] : null;
+  const periodEnd = row[5] instanceof Date ? row[5] : null;
+  const trialActive = status === "trial" && trialEnd && trialEnd.getTime() > now.getTime();
+  const paidActive = status === "active" && periodEnd && periodEnd.getTime() > now.getTime();
+  const isPro = Boolean(trialActive || paidActive);
+  const month = Utilities.formatDate(now, CONFIG.TIMEZONE, "yyyy-MM");
+  const sales = getSalesForShop_(ss).sales.filter(x =>
+    x.date && Utilities.formatDate(new Date(x.date), CONFIG.TIMEZONE, "yyyy-MM") === month
+  ).length;
+  const expenses = getExpensesForShop_(ss).expenses.filter(x =>
+    x.date && Utilities.formatDate(new Date(x.date), CONFIG.TIMEZONE, "yyyy-MM") === month
+  ).length;
+  return {
+    plan: isPro ? (trialActive ? "Pro Trial" : plan) : "Starter",
+    status: trialActive ? "trial" : (paidActive ? "active" : "starter"),
+    isPro: isPro,
+    trialEndsAt: trialEnd ? trialEnd.toISOString() : null,
+    currentPeriodEndsAt: periodEnd ? periodEnd.toISOString() : null,
+    limits: {
+      products: isPro ? null : 25,
+      salesPerMonth: isPro ? null : 100,
+      expensesPerMonth: isPro ? null : 100
+    },
+    usage: {
+      products: getProductsForShop_(ss).totalProducts,
+      salesThisMonth: sales,
+      expensesThisMonth: expenses
+    }
+  };
+}
+
+const SP_CREDIT_CUSTOMERS = "Credit Customers";
+const SP_CREDIT_LEDGER = "Credit Ledger";
+const SP_CREDIT_CUSTOMER_HEADERS = [
+  "Customer ID", "Name", "Phone", "Credit Limit", "Created At", "Status"
+];
+const SP_CREDIT_LEDGER_HEADERS = [
+  "Entry ID", "Request ID", "Timestamp", "Customer ID", "Type",
+  "Amount", "Sale ID", "Payment Method", "Reference", "Notes",
+  "Actor UID", "Actor Email"
+];
+
+function spCreditSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < headers.length) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+  return sh;
+}
+
+function spCreditCustomers_(ss) {
+  return spCreditSheet_(ss, SP_CREDIT_CUSTOMERS, SP_CREDIT_CUSTOMER_HEADERS);
+}
+function spCreditLedger_(ss) {
+  return spCreditSheet_(ss, SP_CREDIT_LEDGER, SP_CREDIT_LEDGER_HEADERS);
+}
+function spCreditRows_(ss) {
+  const sh = spCreditCustomers_(ss);
+  return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, SP_CREDIT_CUSTOMER_HEADERS.length).getValues();
+}
+function spCreditLedgerRows_(ss) {
+  const sh = spCreditLedger_(ss);
+  return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, SP_CREDIT_LEDGER_HEADERS.length).getValues();
+}
+function spFindCreditCustomer_(ss, customerId) {
+  const id = cleanText_(customerId, "customer ID", 80);
+  const rows = spCreditRows_(ss);
+  const index = rows.findIndex(r => String(r[0]) === id);
+  if (index < 0) throw new Error("Credit customer was not found.");
+  return { row: index + 2, values: rows[index] };
+}
+function spCreditBalance_(ledgerRows, customerId) {
+  let balance = 0, totalCredit = 0, totalPaid = 0, lastActivityAt = null;
+  ledgerRows.forEach(r => {
+    if (String(r[3]) !== String(customerId)) return;
+    const amount = Number(r[5]) || 0;
+    if (String(r[4]) === "CREDIT_SALE") { balance += amount; totalCredit += amount; }
+    if (String(r[4]) === "PAYMENT") { balance -= amount; totalPaid += amount; }
+    if (r[2] && (!lastActivityAt || new Date(r[2]).getTime() > new Date(lastActivityAt).getTime())) lastActivityAt = r[2];
+  });
+  return { balance: money_(Math.max(0, balance)), totalCredit: money_(totalCredit), totalPaid: money_(totalPaid), lastActivityAt: lastActivityAt };
+}
+function spRequestAlreadyUsed_(ledgerRows, requestId) {
+  const id = String(requestId || "").trim();
+  return id && ledgerRows.some(r => String(r[1] || "") === id);
+}
+
+function getCreditAccounts_(ss) {
+  const customers = spCreditRows_(ss);
+  const ledger = spCreditLedgerRows_(ss);
+  let outstanding = 0, paymentsReceived = 0;
+  const list = customers.map(r => {
+    const balance = spCreditBalance_(ledger, r[0]);
+    outstanding += balance.balance;
+    paymentsReceived += balance.totalPaid;
+    return {
+      customerId: String(r[0]), name: String(r[1] || ""), phone: String(r[2] || ""),
+      creditLimit: Number(r[3]) || 0, totalCredit: balance.totalCredit,
+      totalPaid: balance.totalPaid, balance: balance.balance,
+      lastActivityAt: balance.lastActivityAt, status: String(r[5] || "Active")
+    };
+  }).filter(c => c.status !== "Removed");
+  return {
+    summary: { outstanding: money_(outstanding), customerCount: list.length, paymentsReceived: money_(paymentsReceived) },
+    customers: list
+  };
+}
+
+function addCreditCustomer_(ss, body) {
+  const name = cleanText_(body.name, "customer name", 100);
+  const phone = String(body.phone || "").trim().slice(0, 40);
+  const limit = body.creditLimit === undefined || body.creditLimit === "" ? 0 : validNumber_(body.creditLimit, "credit limit", 0);
+  const sh = spCreditCustomers_(ss);
+  const rows = spCreditRows_(ss);
+  if (rows.some(r => String(r[1] || "").trim().toLowerCase() === name.toLowerCase() && String(r[5]) !== "Removed")) {
+    throw new Error("A customer with this name already exists. Use the existing customer account.");
+  }
+  sh.appendRow([Utilities.getUuid(), name, phone, money_(limit), new Date(), "Active"]);
+  return { success: true, message: "Credit customer added." };
+}
+
+function updateCreditCustomer_(ss, body) {
+  const found = spFindCreditCustomer_(ss, body.customerId);
+  const name = body.name === undefined ? String(found.values[1]) : cleanText_(body.name, "customer name", 100);
+  const phone = body.phone === undefined ? String(found.values[2] || "") : String(body.phone || "").trim().slice(0, 40);
+  const limit = body.creditLimit === undefined ? Number(found.values[3]) || 0 : validNumber_(body.creditLimit, "credit limit", 0);
+  const status = body.status === undefined ? String(found.values[5] || "Active") : (body.status === "Inactive" ? "Inactive" : "Active");
+  const balance = spCreditBalance_(spCreditLedgerRows_(ss), body.customerId).balance;
+  if (limit > 0 && limit < balance) throw new Error("Credit limit cannot be lower than the customer's current outstanding balance.");
+  spCreditCustomers_(ss).getRange(found.row, 2, 1, 5).setValues([[name, phone, money_(limit), found.values[4], status]]);
+  return { success: true, message: "Credit customer updated." };
+}
+
+function addCreditSale_(ss, body, context) {
+  const requestId = cleanText_(body.requestId, "request ID", 100);
+  const ledgerRows = spCreditLedgerRows_(ss);
+  if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This credit sale request was already processed.");
+  const found = spFindCreditCustomer_(ss, body.customerId);
+  if (String(found.values[5] || "Active") !== "Active") throw new Error("This customer account is inactive.");
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!items.length) throw new Error("Add at least one product to the credit sale.");
+  const productRows = getSheet_(ss, SHEET_NAMES.PRODUCTS).getRange("A5:J504").getValues();
+  let total = 0;
+  const verifiedItems = items.map(item => {
+    const sku = cleanText_(item.sku, "product SKU", 40);
+    const qty = validNumber_(item.quantity, "quantity", 1);
+    if (!Number.isInteger(qty)) throw new Error("Sale quantities must be whole numbers.");
+    const row = productRows.find(r => String(r[0]).trim().toLowerCase() === sku.toLowerCase());
+    if (!row) throw new Error("Product " + sku + " was not found.");
+    const unitPrice = validNumber_(row[4], "selling price", 0.01);
+    total += qty * unitPrice;
+    return { sku: sku, quantity: qty };
+  });
+  total = money_(total);
+  const paidNow = body.amountPaidNow === undefined || body.amountPaidNow === "" ? 0 : validNumber_(body.amountPaidNow, "amount paid now", 0);
+  if (paidNow > total) throw new Error("Amount paid now cannot exceed the sale total.");
+  const current = spCreditBalance_(ledgerRows, body.customerId).balance;
+  const limit = Number(found.values[3]) || 0;
+  if (limit > 0 && current + total - paidNow > limit) throw new Error("This sale would exceed the customer's credit limit.");
+  // Reuse the existing stock, cost and sales formulas. The helper reads unit
+  // prices from the private Products sheet because no client price is passed.
+  const saleCustomerName = String(found.values[1]);
+  const saleResult = recordNewSaleForShop_(ss, {
+    customerName: saleCustomerName,
+    items: verifiedItems,
+    paymentMethod: paidNow > 0 ? cleanText_(body.paymentMethod || "Cash", "payment method", 40) : "Credit",
+    amountPaid: paidNow,
+    paymentNote: String(body.notes || "").trim().slice(0, 100)
+  });
+  const sales = getSalesForShop_(ss).sales.filter(x => x.customerName === saleCustomerName);
+  const sale = sales.sort((a, b) => b.rowNumber - a.rowNumber)[0];
+  const creditAmount = money_(total - paidNow);
+  if (creditAmount > 0) {
+    spCreditLedger_(ss).appendRow([
+      Utilities.getUuid(), requestId, new Date(), body.customerId, "CREDIT_SALE",
+      creditAmount, sale ? sale.saleId : "", "", "", String(body.notes || "").slice(0, 200),
+      context.uid, context.email
+    ]);
+  }
+  if (paidNow > 0) {
+    spCreditLedger_(ss).appendRow([
+      Utilities.getUuid(), requestId + ":paid", new Date(), body.customerId, "PAYMENT",
+      paidNow, sale ? sale.saleId : "", String(body.paymentMethod || "Cash"), "",
+      "Paid at point of sale", context.uid, context.email
+    ]);
+  }
+  return { success: true, message: saleResult.message || "Credit sale recorded." };
+}
+
+function addCreditPayment_(ss, body, context) {
+  const requestId = cleanText_(body.requestId, "request ID", 100);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ledgerRows = spCreditLedgerRows_(ss);
+    if (spRequestAlreadyUsed_(ledgerRows, requestId)) throw new Error("This payment request was already processed.");
+    const found = spFindCreditCustomer_(ss, body.customerId);
+    const amount = validNumber_(body.amount, "payment amount", 0.01);
+    const balance = spCreditBalance_(ledgerRows, body.customerId).balance;
+    if (amount > balance) throw new Error("Payment cannot exceed the outstanding balance.");
+    const method = cleanText_(body.paymentMethod, "payment method", 40);
+    if (!["Cash", "M-Pesa", "Bank", "Other"].includes(method)) throw new Error("Choose a valid payment method.");
+    spCreditLedger_(ss).appendRow([
+      Utilities.getUuid(), requestId, new Date(), body.customerId, "PAYMENT",
+      amount, "", method, String(body.reference || "").slice(0, 80),
+      String(body.notes || "").slice(0, 200), context.uid, context.email
+    ]);
+  } finally { lock.releaseLock(); }
+  return { success: true, message: "Credit payment recorded." };
+}
+
+function getCreditLedger_(ss, body) {
+  const customerId = cleanText_(body.customerId, "customer ID", 80);
+  spFindCreditCustomer_(ss, customerId);
+  const rows = spCreditLedgerRows_(ss).filter(r => String(r[3]) === customerId);
+  let balance = 0;
+  const entries = rows.map(r => {
+    if (String(r[4]) === "CREDIT_SALE") balance += Number(r[5]) || 0;
+    if (String(r[4]) === "PAYMENT") balance -= Number(r[5]) || 0;
+    return {
+      entryId: String(r[0]), timestamp: r[2], type: String(r[4]),
+      amount: Number(r[5]) || 0, saleId: String(r[6] || ""),
+      paymentMethod: String(r[7] || ""), reference: String(r[8] || ""),
+      notes: String(r[9] || ""), balance: money_(Math.max(0, balance))
+    };
+  });
+  return { customerId: customerId, entries: entries.reverse(), balance: money_(Math.max(0, balance)) };
+}
+
+function getCreditStatement_(ss, body) {
+  const customer = spFindCreditCustomer_(ss, body.customerId);
+  const ledger = getCreditLedger_(ss, body);
+  return {
+    customer: { customerId: String(customer.values[0]), name: String(customer.values[1]), phone: String(customer.values[2] || "") },
+    entries: ledger.entries,
+    balance: ledger.balance,
+    generatedAt: new Date().toISOString()
+  };
+}
+
+function spDateRange_(body) {
+  const from = body.from ? new Date(String(body.from) + "T00:00:00") : null;
+  const to = body.to ? new Date(String(body.to) + "T23:59:59") : null;
+  if (from && isNaN(from.getTime())) throw new Error("Invalid start date.");
+  if (to && isNaN(to.getTime())) throw new Error("Invalid end date.");
+  if (from && to && from > to) throw new Error("Start date must be before end date.");
+  return { from: from, to: to };
+}
+function spWithinRange_(value, range) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return false;
+  return (!range.from || d >= range.from) && (!range.to || d <= range.to);
+}
+
+function getFinanceSummary_(context, body) {
+  const ss = context.ss;
+  const range = spDateRange_(body || {});
+  const sales = getSalesForShop_(ss).sales.filter(s => spWithinRange_(s.date, range));
+  const expenses = getExpensesForShop_(ss).expenses.filter(e => spWithinRange_(e.date, range));
+  let revenue = 0, cogs = 0, cashReceived = 0;
+  const paymentMethods = {};
+  sales.forEach(s => {
+    revenue += Number(s.salesTotal) || 0;
+    cogs += (Number(s.salesTotal) || 0) - (Number(s.grossProfit) || 0);
+    const paid = Number(s.amountPaid) || 0;
+    cashReceived += paid;
+    const method = String(s.paymentMethod || "Unassigned");
+    paymentMethods[method] = (paymentMethods[method] || 0) + paid;
+  });
+  const expenseTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const grossProfit = money_(revenue - cogs);
+  return {
+    period: { from: body.from || null, to: body.to || null },
+    revenue: money_(revenue), costOfGoodsSold: money_(cogs), grossProfit: grossProfit,
+    expenses: money_(expenseTotal), netResult: money_(grossProfit - expenseTotal),
+    cashReceived: money_(cashReceived), outstandingCreditSales: money_(revenue - cashReceived),
+    paymentMethods: Object.keys(paymentMethods).reduce((o, k) => { o[k] = money_(paymentMethods[k]); return o; }, {}),
+    note: "Revenue includes sales recorded in the selected period, including unpaid credit sales. Credit repayments are cash collection, not new revenue. Cash and provider balances are not independently verified."
+  };
+}
+
+function exportFinanceReport_(context, body) {
+  if (context.role !== "owner" && !context.permissions.includes("finance.export")) throw new Error("You do not have permission to export finance reports.");
+  const summary = getFinanceSummary_(context, body || {});
+  const rows = [
+    ["Metric", "Amount"],
+    ["Revenue", summary.revenue],
+    ["Cost of goods sold", summary.costOfGoodsSold],
+    ["Gross profit", summary.grossProfit],
+    ["Expenses", summary.expenses],
+    ["Net result", summary.netResult],
+    ["Cash received from sales", summary.cashReceived],
+    ["Outstanding credit sales", summary.outstandingCreditSales]
+  ];
+  Object.keys(summary.paymentMethods).forEach(k => rows.push(["Payments received - " + k, summary.paymentMethods[k]]));
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  return { filename: "shoppilot-finance-" + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyyMMdd-HHmm") + ".csv", mimeType: "text/csv", csv: csv, summary: summary };
+}
+
+function getEmployeePerformance_(context, body) {
+  if (context.role !== "owner") throw new Error("Only the shop owner can view employee performance.");
+  const range = spDateRange_(body || {});
+  const sh = spAuditSheet_(context.ss, false);
+  if (!sh || sh.getLastRow() < 2) return { employees: [], note: "Employee sales attribution begins after Team Access audit logging is enabled." };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, SP_AUDIT_HEADERS.length).getValues();
+  const byActor = {};
+  rows.forEach(r => {
+    if (!spWithinRange_(r[1], range)) return;
+    const uid = String(r[2] || "");
+    if (!uid || uid === context.uid || String(r[4]) !== "employee") return;
+    if (body.actorUid && String(body.actorUid) !== uid) return;
+    if (!byActor[uid]) byActor[uid] = { uid: uid, email: String(r[3] || ""), activityCount: 0, salesActions: 0, expenseActions: 0, lastActiveAt: r[1] };
+    byActor[uid].activityCount++;
+    if (String(r[5]) === "addSale" || String(r[5]) === "addCreditSale") byActor[uid].salesActions++;
+    if (String(r[5]) === "addExpense") byActor[uid].expenseActions++;
+    if (new Date(r[1]).getTime() > new Date(byActor[uid].lastActiveAt).getTime()) byActor[uid].lastActiveAt = r[1];
+  });
+  return { employees: Object.values(byActor), note: "These are audited action counts, not verified sales-value attribution. Historical transactions before audit logging are not included." };
+}
