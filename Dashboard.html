@@ -704,6 +704,8 @@
     <div class="nav-item" data-page="expenses" onclick="showPage('expenses', this)"><span class="nav-icon">↘</span> Expenses</div>
     <div class="nav-item" data-page="reports" onclick="showPage('reports', this)"><span class="nav-icon">▤</span> Reports</div>
     <div class="nav-item" data-page="accounts" onclick="showPage('accounts', this)"><span class="nav-icon">💳</span> Money & Accounts</div>
+    <div class="nav-item" data-page="credits" onclick="showPage('credits', this)"><span class="nav-icon">🤝</span> Credit Accounts</div>
+    <div class="nav-item" data-page="audit" onclick="showPage('audit', this)"><span class="nav-icon">📊</span> Audit & Finance</div>
 
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
@@ -1285,6 +1287,53 @@
           <tbody id="moneyEntriesBody"><tr class="sp-skeleton-row" aria-label="Loading data"><td class="sp-skeleton-cell" colspan="7"><div class="sp-skeleton-stack"><span class="sp-skeleton-line short" aria-hidden="true"></span><span class="sp-skeleton-line long" aria-hidden="true"></span><span class="sp-skeleton-line medium" aria-hidden="true"></span></div></td></tr></tbody>
         </table></div>
       </div>
+    </section>
+
+
+    <!-- CREDIT ACCOUNTS -->
+    <section class="page-section" id="credits">
+      <div class="welcome"><h2>Credit Accounts 🤝</h2><p>Manage customer credit, payments and outstanding balances.</p></div>
+      <div class="metrics">
+        <div class="metric amber"><div class="metric-top">Outstanding Credit <span class="metric-icon">💳</span></div><div class="metric-value">—</div><div class="metric-note">Waiting for secure Worker connection</div></div>
+        <div class="metric"><div class="metric-top">Customers on Credit <span class="metric-icon">👥</span></div><div class="metric-value">—</div><div class="metric-note">Customer accounts</div></div>
+        <div class="metric green"><div class="metric-top">Payments Received <span class="metric-icon">✓</span></div><div class="metric-value">—</div><div class="metric-note">Recorded repayments</div></div>
+      </div>
+      <div class="panel">
+        <h3>Credit account setup</h3><p class="panel-description">Create customer accounts, record credit sales and apply full or partial repayments. Each payment reduces the balance and remains in the customer ledger.</p>
+        <div class="form-grid">
+          <div><label>Customer name</label><input type="text" placeholder="Customer full name" disabled></div>
+          <div><label>Phone number</label><input type="tel" placeholder="07xx xxx xxx" disabled></div>
+          <div><label>Credit limit (KSh)</label><input type="number" min="0" placeholder="Optional limit" disabled></div>
+        </div>
+        <button type="button" class="primary-btn" disabled>Create customer account</button>
+        <p class="status-msg">Backend connection pending. Customer records and payments will be enabled after secure server endpoints are deployed.</p>
+      </div>
+      <div class="panel">
+        <h3>Customer balances</h3><p class="panel-description">Search customers, view transaction history and identify overdue balances.</p>
+        <div class="products-toolbar"><input type="search" placeholder="Search customer or phone…" disabled><button type="button" class="secondary-btn" disabled>Record payment</button></div>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Customer</th><th>Phone</th><th>Total Credit</th><th>Paid</th><th>Balance</th><th>Last Activity</th><th>Status</th><th>Action</th></tr></thead><tbody><tr><td colspan="8"><div class="empty-state"><div class="empty-icon">🤝</div><strong>Credit accounts are ready to be connected</strong><p>Live customer balances will appear here after the Worker backend is added.</p></div></td></tr></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- AUDIT & FINANCE -->
+    <section class="page-section" id="audit">
+      <div class="welcome"><h2>Audit & Finance 📊</h2><p>Review business performance and keep a traceable record of shop activity.</p></div>
+      <div class="metrics">
+        <div class="metric"><div class="metric-top">Total Revenue <span class="metric-icon">💰</span></div><div class="metric-value">—</div><div class="metric-note">Awaiting verified report data</div></div>
+        <div class="metric green"><div class="metric-top">Gross Profit <span class="metric-icon">📈</span></div><div class="metric-value">—</div><div class="metric-note">Revenue less cost of goods</div></div>
+        <div class="metric red"><div class="metric-top">Net Result <span class="metric-icon">💹</span></div><div class="metric-value">—</div><div class="metric-note">After recorded expenses</div></div>
+      </div>
+      <div class="panel">
+        <h3>Financial performance</h3><p class="panel-description">Daily, weekly and monthly summaries, payment-channel breakdowns, expenses and profit.</p>
+        <div class="products-toolbar"><select disabled><option>Daily summary</option><option>Weekly summary</option><option>Monthly summary</option></select><button type="button" class="secondary-btn" disabled>Export report</button></div>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Period</th><th>Sales</th><th>Expenses</th><th>Gross Profit</th><th>Net Result</th><th>Cash</th><th>M-Pesa</th></tr></thead><tbody><tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📊</div><strong>Financial summaries will appear here</strong><p>Reports will be calculated from server-verified sales and expense records.</p></div></td></tr></tbody></table></div>
+      </div>
+      <div class="panel">
+        <h3>Activity & audit trail</h3><p class="panel-description">Track who performed each action, what changed, and the exact server timestamp. Corrections create audit events rather than silently erasing history.</p>
+        <div class="products-toolbar"><input type="search" placeholder="Search employee, action or record…" disabled><select disabled><option>All activity</option><option>Sales</option><option>Expenses</option><option>Inventory</option><option>Credit payments</option></select></div>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Date & time</th><th>Team member</th><th>Action</th><th>Record</th><th>Change summary</th></tr></thead><tbody><tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🧾</div><strong>Audit trail not connected yet</strong><p>Events will be written by the server and cannot be edited or deleted from the app.</p></div></td></tr></tbody></table></div>
+      </div>
+      <div class="panel"><h3>Employee performance</h3><p class="panel-description">Compare sales and activity by team member and date range using verified individual accounts.</p><div class="empty-state"><div class="empty-icon">👥</div><strong>Performance data will appear after Team Access and audit logging are connected</strong></div></div>
     </section>
 
     <!-- SETTINGS -->
@@ -1970,6 +2019,8 @@ function showPage(page, element) {
     expenses: "Expenses",
     reports: "Reports",
     accounts: "Money & Accounts",
+    credits: "Credit Accounts",
+    audit: "Audit & Finance",
     settings: "Settings"
   };
 
