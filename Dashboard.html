@@ -706,6 +706,7 @@
     <div class="nav-item" data-page="accounts" onclick="showPage('accounts', this)"><span class="nav-icon">💳</span> Money & Accounts</div>
     <div class="nav-item" data-page="credits" onclick="showPage('credits', this)"><span class="nav-icon">🤝</span> Credit Accounts</div>
     <div class="nav-item" data-page="audit" onclick="showPage('audit', this)"><span class="nav-icon">📊</span> Audit & Finance</div>
+    <div class="nav-item" data-page="team" onclick="showPage('team', this)"><span class="nav-icon">👥</span> Team Access</div>
 
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
@@ -1334,6 +1335,100 @@
         <div class="table-container"><table class="products-table"><thead><tr><th>Date & time</th><th>Team member</th><th>Action</th><th>Record</th><th>Change summary</th></tr></thead><tbody><tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🧾</div><strong>Audit trail not connected yet</strong><p>Events will be written by the server and cannot be edited or deleted from the app.</p></div></td></tr></tbody></table></div>
       </div>
       <div class="panel"><h3>Employee performance</h3><p class="panel-description">Compare sales and activity by team member and date range using verified individual accounts.</p><div class="empty-state"><div class="empty-icon">👥</div><strong>Performance data will appear after Team Access and audit logging are connected</strong></div></div>
+    </section>
+
+    <!-- TEAM ACCESS -->
+    <section class="page-section" id="team">
+      <div class="welcome"><h2>Team Access 👥</h2><p>Invite employees and control their permissions.</p></div>
+      <div class="panel">
+        <h3>Invite a team member</h3>
+        <p class="panel-description">Employees must create their own verified ShopPilot account using the invited email.</p>
+        <form id="teamInviteForm" onsubmit="inviteTeamMember(event)">
+          <div class="form-grid">
+            <div><label for="teamInviteName">Employee name</label><input id="teamInviteName" maxlength="100"></div>
+            <div><label for="teamInviteEmail">Employee email</label><input id="teamInviteEmail" type="email" required maxlength="254"></div>
+          </div>
+          <div class="form-grid" id="teamInvitePermissions">
+            <label><input type="checkbox" data-team-permission="dashboard.view"> Dashboard</label>
+            <label><input type="checkbox" data-team-permission="products.view"> View products</label>
+            <label><input type="checkbox" data-team-permission="products.create"> Add products</label>
+            <label><input type="checkbox" data-team-permission="products.update"> Edit products</label>
+            <label><input type="checkbox" data-team-permission="products.delete"> Delete products</label>
+            <label><input type="checkbox" data-team-permission="sales.view"> View sales</label>
+            <label><input type="checkbox" data-team-permission="sales.create"> Record sales</label>
+            <label><input type="checkbox" data-team-permission="sales.update"> Edit sales</label>
+            <label><input type="checkbox" data-team-permission="sales.delete"> Delete sales</label>
+            <label><input type="checkbox" data-team-permission="expenses.view"> View expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.create"> Add expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.update"> Edit expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.delete"> Delete expenses</label>
+            <label><input type="checkbox" data-team-permission="reports.view"> Reports</label>
+            <label><input type="checkbox" data-team-permission="reports.export"> Export reports</label>
+            <label><input type="checkbox" data-team-permission="accounts.view"> View accounts</label>
+            <label><input type="checkbox" data-team-permission="accounts.create"> Money entries</label>
+            <label><input type="checkbox" data-team-permission="accounts.reconcile"> Reconcile balances</label>
+            <label><input type="checkbox" data-team-permission="credits.view"> View credits</label>
+            <label><input type="checkbox" data-team-permission="credits.create_customer"> Add credit customers</label>
+            <label><input type="checkbox" data-team-permission="credits.update_customer"> Edit credit customers</label>
+            <label><input type="checkbox" data-team-permission="credits.create_sale"> Credit sales</label>
+            <label><input type="checkbox" data-team-permission="credits.record_payment"> Credit payments</label>
+            <label><input type="checkbox" data-team-permission="credits.view_ledger"> Credit ledger</label>
+            <label><input type="checkbox" data-team-permission="audit.view_all"> Audit trail</label>
+            <label><input type="checkbox" data-team-permission="finance.view"> Finance summary</label>
+            <label><input type="checkbox" data-team-permission="finance.export"> Finance export</label>
+            <label><input type="checkbox" data-team-permission="finance.employee_performance"> Employee performance</label>
+            <label><input type="checkbox" data-team-permission="settings.view"> View settings</label>
+            <label><input type="checkbox" data-team-permission="settings.update"> Update settings</label>
+          </div>
+          <button class="primary-btn" type="submit" id="teamInviteBtn">Send Invitation</button>
+          <p id="teamInviteMessage" class="status-msg"></p>
+        </form>
+      </div>
+      <div class="panel">
+        <h3>Team members</h3>
+        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody id="teamMembersBody"><tr><td colspan="4">Load team members when connected.</td></tr></tbody></table></div>
+        <p id="teamMembersMessage" class="status-msg"></p>
+      </div>
+      <div class="panel">
+        <h3>Update employee permissions</h3>
+        <form id="teamPermissionsForm" onsubmit="saveTeamPermissions(event)">
+          <div><label for="teamPermissionEmail">Employee email</label><input id="teamPermissionEmail" type="email" required></div>
+          <div class="form-grid" id="teamEditPermissions">
+            <label><input type="checkbox" data-team-permission="dashboard.view"> Dashboard</label>
+            <label><input type="checkbox" data-team-permission="products.view"> View products</label>
+            <label><input type="checkbox" data-team-permission="products.create"> Add products</label>
+            <label><input type="checkbox" data-team-permission="products.update"> Edit products</label>
+            <label><input type="checkbox" data-team-permission="products.delete"> Delete products</label>
+            <label><input type="checkbox" data-team-permission="sales.view"> View sales</label>
+            <label><input type="checkbox" data-team-permission="sales.create"> Record sales</label>
+            <label><input type="checkbox" data-team-permission="sales.update"> Edit sales</label>
+            <label><input type="checkbox" data-team-permission="sales.delete"> Delete sales</label>
+            <label><input type="checkbox" data-team-permission="expenses.view"> View expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.create"> Add expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.update"> Edit expenses</label>
+            <label><input type="checkbox" data-team-permission="expenses.delete"> Delete expenses</label>
+            <label><input type="checkbox" data-team-permission="reports.view"> Reports</label>
+            <label><input type="checkbox" data-team-permission="reports.export"> Export reports</label>
+            <label><input type="checkbox" data-team-permission="accounts.view"> View accounts</label>
+            <label><input type="checkbox" data-team-permission="accounts.create"> Money entries</label>
+            <label><input type="checkbox" data-team-permission="accounts.reconcile"> Reconcile balances</label>
+            <label><input type="checkbox" data-team-permission="credits.view"> View credits</label>
+            <label><input type="checkbox" data-team-permission="credits.create_customer"> Add credit customers</label>
+            <label><input type="checkbox" data-team-permission="credits.update_customer"> Edit credit customers</label>
+            <label><input type="checkbox" data-team-permission="credits.create_sale"> Credit sales</label>
+            <label><input type="checkbox" data-team-permission="credits.record_payment"> Credit payments</label>
+            <label><input type="checkbox" data-team-permission="credits.view_ledger"> Credit ledger</label>
+            <label><input type="checkbox" data-team-permission="audit.view_all"> Audit trail</label>
+            <label><input type="checkbox" data-team-permission="finance.view"> Finance summary</label>
+            <label><input type="checkbox" data-team-permission="finance.export"> Finance export</label>
+            <label><input type="checkbox" data-team-permission="finance.employee_performance"> Employee performance</label>
+            <label><input type="checkbox" data-team-permission="settings.view"> View settings</label>
+            <label><input type="checkbox" data-team-permission="settings.update"> Update settings</label>
+          </div>
+          <button class="primary-btn" type="submit" id="teamPermissionsBtn">Save Permissions</button>
+          <p id="teamPermissionsMessage" class="status-msg"></p>
+        </form>
+      </div>
     </section>
 
     <!-- SETTINGS -->
@@ -2021,6 +2116,7 @@ function showPage(page, element) {
     accounts: "Money & Accounts",
     credits: "Credit Accounts",
     audit: "Audit & Finance",
+    team: "Team Access",
     settings: "Settings"
   };
 
@@ -2035,6 +2131,7 @@ function showPage(page, element) {
   if (page === "sales") { loadProducts(); loadSales(); updateLiveTimestamp(); }
   if (page === "expenses") loadExpenses();
   if (page === "reports") loadReports();
+  if (page === "team") loadTeamMembers();
   if (page === "accounts") loadAccounts();
   if (page === "settings") loadSettings();
 }
