@@ -2043,7 +2043,7 @@ function spCreditBalance_(ledgerRows, customerId) {
   ledgerRows.forEach(r => {
     if (String(r[3]) !== String(customerId)) return;
     const amount = Number(r[5]) || 0;
-    if (String(r[4]) === "CREDIT_SALE") { balance += amount; totalCredit += amount; }
+    if (String(r[4]) === "CREDIT_SALE" || String(r[4]) === "PENDING") { balance += amount; totalCredit += amount; }
     if (String(r[4]) === "PAYMENT") { balance -= amount; totalPaid += amount; }
     if (r[2] && (!lastActivityAt || new Date(r[2]).getTime() > new Date(lastActivityAt).getTime())) lastActivityAt = r[2];
   });
@@ -2383,6 +2383,7 @@ function completePaymentFromCallback_(body) {
   if (index < 0) throw new Error("Payment request was not found.");
   const record = values[index];
   if (record[5] === "PAID") return { status: "PAID", message: "Payment already processed." };
+  if (record[5] !== "PENDING") throw new Error("This payment is not in a pending state and cannot activate a subscription.");
   if (body.success !== true) {
     sheet.getRange(index + 1, 6).setValue("FAILED");
     sheet.getRange(index + 1, 11).setValue(String(body.resultCode || "FAILED"));
