@@ -219,6 +219,13 @@
     .page-title { font-size: 24px; font-weight: 800; letter-spacing: -0.6px; }
     .page-subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
     .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sp-account-identity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; max-width: 230px; }
+    .sp-account-email { color: var(--text); font-size: 11px; font-weight: 600; max-width: 230px; overflow-wrap: anywhere; text-align: right; }
+    .sp-account-role { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; font-size: 9px; font-weight: 800; letter-spacing: .45px; background: rgba(16,185,129,.14); color: #10B981; border: 1px solid rgba(16,185,129,.28); }
+    .sp-account-role.employee { background: rgba(59,130,246,.14); color: #60A5FA; border-color: rgba(59,130,246,.28); }
+    .audit-actor { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+    .audit-actor > span:first-child { overflow-wrap: anywhere; }
+    @media (max-width: 600px) { .sp-account-identity { max-width: 145px; } .sp-account-email { max-width: 145px; font-size: 10px; } }
 
     .status {
       background: rgba(16, 185, 129, 0.12);
@@ -470,6 +477,10 @@
     .audit-table th:nth-child(4) { width: 14%; }
     .audit-table th:nth-child(5) { width: 33%; }
     .audit-table td.audit-details { color: var(--muted); line-height: 1.45; }
+    .audit-table th:nth-child(2) { width: 22%; }
+    .audit-table th:nth-child(3) { width: 15%; }
+    .audit-table th:nth-child(4) { width: 13%; }
+    .audit-table th:nth-child(5) { width: 31%; }
     @media (max-width: 760px) { .audit-table { min-width: 760px; table-layout: auto; } .audit-table th, .audit-table td { white-space: normal; } }
     .products-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .products-table th {
@@ -738,6 +749,10 @@
         <div class="status" id="connectionStatus">● Connected</div>
         <button type="button" class="action-btn" onclick="openProblemReport()">⚑ Report a Problem</button>
         <button type="button" class="theme-btn" id="themeToggle" onclick="toggleTheme()">☀ Light</button>
+        <div class="sp-account-identity" id="spAccountIdentity" aria-live="polite">
+          <span class="sp-account-email" id="spAccountEmail">Signed-in account</span>
+          <span class="sp-account-role" id="spAccountRole">VERIFYING ROLE</span>
+        </div>
         <div class="avatar" id="userAvatar" title="Signed-in account">M</div>
         <button type="button" class="logout-btn" onclick="logoutShopPilot()">Log out</button>
       </div>
@@ -3447,6 +3462,18 @@ async function loadDashboardChart() {
   }
 }
 
+function renderShopPilotIdentity(user, role) {
+  const emailEl = document.getElementById("spAccountEmail");
+  const roleEl = document.getElementById("spAccountRole");
+  if (emailEl) emailEl.textContent = user?.email || "Signed-in account";
+  if (roleEl) {
+    const normalizedRole = String(role || "").toLowerCase();
+    roleEl.textContent = normalizedRole === "owner" ? "SHOP OWNER" :
+      normalizedRole === "employee" ? "EMPLOYEE" : "ROLE UNAVAILABLE";
+    roleEl.classList.toggle("employee", normalizedRole === "employee");
+  }
+}
+
 async function startShopPilotDashboard() {
   try {
     await authPersistence;
@@ -3508,15 +3535,15 @@ async function startShopPilotDashboard() {
       if (status) { status.style.display = "block"; status.textContent = "📴 Offline mode — using this device's last saved shop data."; }
     }
 
+    renderShopPilotIdentity(firebaseUser, accessRole);
     applyTheme(document.documentElement.getAttribute("data-theme"));
     await loadSettings();
 
     const welcomeMsg = document.getElementById("welcomeMessage");
     if (welcomeMsg) welcomeMsg.textContent = "Welcome back to " + shopDisplayName + " 👋";
 
-    await loadDashboardData();
     loadDashboardChart();
-    await loadProducts();
+    await Promise.all([loadDashboardData(), loadProducts()]);
   } catch (error) {
     console.warn("ShopPilot startup:", error);
     const status = document.getElementById("spOfflineStatus");
@@ -3854,8 +3881,7 @@ async function loadAuditTrail() {
     const events = response.data?.events || [];
     body.innerHTML = events.length ? events.map(e =>
       '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
-      '</td><td>' + escapeHtml(e.actorEmail || e.actorUid || "—") +
-      '</td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
+      '</td><td><div class="audit-actor"><span>' + escapeHtml(e.actorEmail || e.actorUid || "—") + '</span><span class="sp-account-role ' + (String(e.actorRole || "").toLowerCase() === "employee" ? "employee" : "") + '">' + escapeHtml(String(e.actorRole || "unknown").toUpperCase()) + '</span></div></td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
       '</td><td>' + escapeHtml(e.target || "—") +
       '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details)) + '</td></tr>'
     ).join("") : '<tr><td colspan="5">No audit events recorded yet.</td></tr>';
