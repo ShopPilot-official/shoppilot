@@ -1857,7 +1857,7 @@ function inviteTeamMember_(context, body, actor) {
 
   let emailSent = false;
   try {
-    const link = "https://fixitai-official.github.io/shoppilot/";
+    const link = "https://shoppilot-official.github.io/shoppilot/";
     MailApp.sendEmail({
       to: email,
       subject: "You have been invited to ShopPilot",
