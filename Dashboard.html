@@ -2290,7 +2290,10 @@ function navToAction(page, targetId) {
 let spTeamPresenceRefreshTimer = null;
 
 function showPage(page, element) {
-  if (page !== "products") stopBarcodeCamera("products");
+  if (page !== "products") {
+    stopBarcodeCamera("products");
+    stopBarcodeCamera("addProduct");
+  }
   if (page !== "sales") stopBarcodeCamera("sales");
   if (spTeamPresenceRefreshTimer) { clearInterval(spTeamPresenceRefreshTimer); spTeamPresenceRefreshTimer = null; }
   document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
