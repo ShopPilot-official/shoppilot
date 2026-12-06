@@ -1712,13 +1712,17 @@ let currentCart = [];
         fallbackToken = t;
         localStorage.setItem(TOKEN_STORAGE_KEY, t);
         sessionStorage.setItem(TOKEN_STORAGE_KEY, t);
+        // The fragment is only a one-time handoff from the homepage. Remove
+        // the bearer token from the address bar and browser history immediately.
+        try {
+          window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        } catch (e) {
+          window.location.hash = "";
+        }
       }
     }
     if (!fallbackToken) {
       fallbackToken = localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
-    }
-    if (fallbackToken && (!window.location.hash || !window.location.hash.includes("token="))) {
-      try { window.location.hash = "token=" + encodeURIComponent(fallbackToken); } catch (e) {}
     }
   } catch (e) {}
 })();
@@ -1728,14 +1732,17 @@ function saveTokenEverywhere(token) {
   fallbackToken = token;
   try { localStorage.setItem(TOKEN_STORAGE_KEY, token); } catch (e) {}
   try { sessionStorage.setItem(TOKEN_STORAGE_KEY, token); } catch (e) {}
-  try { window.location.hash = "token=" + encodeURIComponent(token); } catch (e) {}
 }
 
 function clearTokenEverywhere() {
   fallbackToken = "";
   try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
   try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
-  try { window.location.hash = ""; } catch (e) {}
+  try {
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+  } catch (e) {
+    try { window.location.hash = ""; } catch (_) {}
+  }
 }
 
 function waitForFirebaseUser() {
@@ -3552,7 +3559,7 @@ async function saveSettings() {
 
 function shareEndOfDayReport() {
   const rev = document.getElementById("reportRevenue")?.textContent || "0";
-  const summary = `📊 *MWANGAZA SHOP - DAILY SUMMARY*\n\n💰 Total Revenue: ${rev}\n\n_Generated via ShopPilot_`;
+  const summary = `📊 *${String(shopDisplayName || "MY SHOP").toUpperCase()} - DAILY SUMMARY*\n\n💰 Total Revenue: ${rev}\n\n_Generated via ShopPilot_`;
   if (navigator.clipboard) {
     navigator.clipboard.writeText(summary).then(() => alert("Summary copied to clipboard!"));
   }
