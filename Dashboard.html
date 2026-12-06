@@ -924,8 +924,9 @@
           <button type="button" class="secondary-btn" onclick="lookupProductBarcode()">Search</button>
         </div>
         <button type="button" class="secondary-btn" onclick="startProductCamera()">📷 Open Camera Scanner</button>
-        <video id="productCameraVideo" playsinline style="display:none;width:100%;max-width:280px;margin-top:10px;border-radius:10px"></video>
-        <p id="productScanMessage" class="status-msg"></p>
+        <button type="button" class="secondary-btn" id="stopProductCameraBtn" onclick="stopBarcodeCamera('products')" style="display:none">Stop Camera</button>
+        <video id="productCameraVideo" playsinline muted style="display:none;width:100%;max-width:360px;margin-top:10px;border-radius:10px"></video>
+        <p id="productScanMessage" class="status-msg" aria-live="polite"></p>
       </div>
 
       <div class="panel">
@@ -1005,8 +1006,14 @@
 
         <div class="form-grid">
           <div>
-            <label for="saleBarcodeScan">USB Barcode Scan / Quick Add</label>
-            <input id="saleBarcodeScan" placeholder="Scan item barcode here..." onkeydown="if(event.key==='Enter'){event.preventDefault();addToCartByScan();}">
+            <label for="saleBarcodeScan">Barcode Scan / Quick Add</label>
+            <input id="saleBarcodeScan" placeholder="Scan barcode or enter SKU..." onkeydown="if(event.key==='Enter'){event.preventDefault();addToCartByScan();}">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button type="button" class="secondary-btn" onclick="startSalesCamera()">📷 Scan with Phone Camera</button>
+              <button type="button" class="secondary-btn" id="stopSalesCameraBtn" onclick="stopBarcodeCamera('sales')" style="display:none">Stop Camera</button>
+            </div>
+            <video id="salesCameraVideo" playsinline muted style="display:none;width:100%;max-width:360px;margin-top:10px;border-radius:10px"></video>
+            <p id="salesScanMessage" class="status-msg" aria-live="polite"></p>
           </div>
           <div>
             <label for="saleSku">Select Product</label>
@@ -2277,6 +2284,8 @@ function navToAction(page, targetId) {
 let spTeamPresenceRefreshTimer = null;
 
 function showPage(page, element) {
+  if (page !== "products") stopBarcodeCamera("products");
+  if (page !== "sales") stopBarcodeCamera("sales");
   if (spTeamPresenceRefreshTimer) { clearInterval(spTeamPresenceRefreshTimer); spTeamPresenceRefreshTimer = null; }
   document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
   const selectedPage = document.getElementById(page);
@@ -2473,21 +2482,109 @@ function lookupProductBarcode() {
   }
 }
 
-function startProductCamera() {
-  const video = document.getElementById("productCameraVideo");
-  if (!video) return;
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-      .then(stream => {
-        video.style.display = "block";
-        video.srcObject = stream;
-        video.play();
-        setMsg("productScanMessage", "Camera active.");
-      })
-      .catch(() => setMsg("productScanMessage", "Camera access unavailable.", true));
-  } else {
-    setMsg("productScanMessage", "Camera not supported.", true);
+// Shared phone-camera barcode scanner (EAN/UPC and common 1D/2D formats).
+let spBarcodeReader = null;
+let spBarcodeControls = { products: null, sales: null };
+let spBarcodeScriptPromise = null;
+
+function loadBarcodeScannerLibrary() {
+  if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+    return Promise.resolve(window.ZXing);
   }
+  if (!spBarcodeScriptPromise) {
+    spBarcodeScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.ZXing && window.ZXing.BrowserMultiFormatReader) resolve(window.ZXing);
+        else reject(new Error("Barcode scanner library loaded incorrectly."));
+      };
+      script.onerror = () => {
+        spBarcodeScriptPromise = null;
+        reject(new Error("Could not load the barcode scanner. Check your internet connection and try again."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return spBarcodeScriptPromise;
+}
+
+function stopBarcodeCamera(section) {
+  const controls = spBarcodeControls[section];
+  if (controls && typeof controls.stop === "function") controls.stop();
+  spBarcodeControls[section] = null;
+  const videoId = section === "products" ? "productCameraVideo" : "salesCameraVideo";
+  const buttonId = section === "products" ? "stopProductCameraBtn" : "stopSalesCameraBtn";
+  const video = document.getElementById(videoId);
+  if (video) {
+    if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    video.style.display = "none";
+  }
+  const stopButton = document.getElementById(buttonId);
+  if (stopButton) stopButton.style.display = "none";
+}
+
+async function startBarcodeCamera(section) {
+  const isProducts = section === "products";
+  const video = document.getElementById(isProducts ? "productCameraVideo" : "salesCameraVideo");
+  const messageId = isProducts ? "productScanMessage" : "salesScanMessage";
+  const stopButton = document.getElementById(isProducts ? "stopProductCameraBtn" : "stopSalesCameraBtn");
+  if (!video) return;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setMsg(messageId, "Camera access requires HTTPS and a browser that supports camera access.", true);
+    return;
+  }
+
+  stopBarcodeCamera(section);
+  setMsg(messageId, "Starting camera…");
+  try {
+    const ZXingLib = await loadBarcodeScannerLibrary();
+    if (!spBarcodeReader) spBarcodeReader = new ZXingLib.BrowserMultiFormatReader();
+    const devices = await spBarcodeReader.listVideoInputDevices();
+    if (!devices.length) throw new Error("No camera was found on this device.");
+    const backCamera = devices.find(device => /back|rear|environment/i.test(device.label));
+    const selectedDeviceId = (backCamera || devices[devices.length - 1]).deviceId;
+    video.style.display = "block";
+    if (stopButton) stopButton.style.display = "inline-flex";
+    spBarcodeControls[section] = await spBarcodeReader.decodeFromVideoDevice(
+      selectedDeviceId,
+      video,
+      (result, error) => {
+        if (!result) return;
+        const code = result.getText().trim();
+        if (!code) return;
+        stopBarcodeCamera(section);
+        if (isProducts) {
+          const input = document.getElementById("productScanInput");
+          if (input) input.value = code;
+          const skuField = document.getElementById("newSku");
+          if (skuField && !allProducts.some(product => String(product.sku).trim().toLowerCase() === code.toLowerCase())) {
+            skuField.value = code;
+          }
+          lookupProductBarcode();
+        } else {
+          const input = document.getElementById("saleBarcodeScan");
+          if (input) input.value = code;
+          addToCartByScan();
+          setMsg(messageId, "Barcode scanned: " + code);
+        }
+      }
+    );
+    setMsg(messageId, "Camera ready. Hold a barcode steady inside the camera view.");
+  } catch (error) {
+    stopBarcodeCamera(section);
+    setMsg(messageId, error && error.message ? error.message : "Could not start the camera. Check camera permission and try again.", true);
+  }
+}
+
+function startProductCamera() {
+  startBarcodeCamera("products");
+}
+
+function startSalesCamera() {
+  startBarcodeCamera("sales");
 }
 
 async function addProduct() {
