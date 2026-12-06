@@ -3830,295 +3830,56 @@ window.addEventListener("load", function() {
 <script id="shoppilot-pwa">
 (()=>{
  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
  let promptEvent=null;
- const wrap=document.createElement('div'); wrap.id='spInstallWrap';
- const btn=document.createElement('button'); btn.id='spInstallBtn'; btn.type='button'; btn.textContent=standalone?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
- const help=document.createElement('div'); help.id='spInstallHelp'; help.innerHTML='<button type="button" aria-label="Close">×</button><strong>Install ShopPilot</strong><br>On iPhone/iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.<br>On Android or Windows: use your browser’s Install option.';
- help.querySelector('button').onclick=()=>help.style.display='none';
- btn.onclick=async()=>{ if(standalone){help.style.display='block';return;} if(isIOS){help.style.display='block';return;} if(promptEvent){promptEvent.prompt(); const result=await promptEvent.userChoice; if(result&&result.outcome==='accepted') btn.textContent='✓ ShopPilot Installed'; promptEvent=null; return;} help.style.display='block'; };
- wrap.append(btn,help); document.body.appendChild(wrap);
+ const styles=document.createElement('style');
+ styles.textContent=`
+ #spInstallModal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,23,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur((10px)}
+ #spInstallModal.open{display:flex}
+ #spInstallCard{position:relative;width:min(460px,100%);overflow:hidden;border:1px solid rgba(148,163,184,.22);border-radius:25px;padding:30px;background:linear-gradient(150deg,#14233d 0%,#0b1426 72%);color:#f8fafc;box-shadow:0 30px 100px rgba(0,0,0,.48);animation:spInstallIn .22s ease-out}
+ #spInstallCard:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#06b6d4,#3b82f6,#10b981)}
+ #spInstallClose{position:absolute;right:17px;top:15px;width:36px;height:36px;border:1px solid rgba(148,163,184,.22);border-radius:11px;background:rgba(255,255,255,.06);color:#cbd5e1;font-size:22px;cursor:pointer}
+ #spInstallMark{width:68px;height:68px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#1d9bf0,#2563eb);box-shadow:0 12px 30px rgba(37,99,235,.3);font-size:32px;margin:5px 0 22px}
+ #spInstallEyebrow{font-size:10px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase;color:#67e8f9}
+ #spInstallTitle{margin:8px 0 9px;font-size:25px;line-height:1.2;letter-spacing:-.7px;font-weight:850;color:#fff}
+ #spInstallCopy{margin:0;color:#b8c6d9;font-size:13px;line-height:1.7}
+ #spInstallBenefits{display:grid;gap:11px;margin:22px 0 25px;padding:16px;border:1px solid rgba(148,163,184,.16);border-radius:15px;background:rgba(255,255,255,.045)}
+ .sp-install-benefit{display:flex;align-items:center;gap:10px;color:#e2e8f0;font-size:12px}
+ .sp-install-check{width:22px;height:22px;display:grid;place-items:center;flex:0 0 22px;border-radius:8px;background:rgba(16,185,129,.14);color:#6ee7b7;font-weight:900}
+ #spInstallActions{display:flex;gap:10px}
+ #spInstallNow,#spInstallLater{min-height:46px;border-radius:12px;padding:0 17px;font-size:13px;font-weight:800;cursor:pointer;transition:transform .15s,filter .15s}
+ #spInstallNow{flex:1;border:0;color:white;background:linear-gradient(100deg,#2563eb,#0891b2);box-shadow:0 8px 22px rgba(37,99,235,.25)}
+ #spInstallLater{border:1px solid rgba(148,163,184,.24);background:rgba(255,255,255,.05);color:#dbeafe}
+ #spInstallNow:hover,#spInstallLater:hover{filter:brightness(1.12);transform:translateY(-1px)}
+ #spInstallNow:focus-visible,#spInstallLater:focus-visible,#spInstallClose:focus-visible{outline:3px solid #67e8f9;outline-offset:3px}
+ #spInstallHint{display:none;margin:15px 0 0;padding:12px 13px;border-radius:11px;background:rgba(6,182,212,.1);color:#bae6fd;font-size:12px;line-height:1.6}
+ @keyframes spInstallIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+ @media(max-width:480px){#spInstallCard{padding:25px 21px;border-radius:21px}#spInstallTitle{font-size:23px}#spInstallActions{flex-direction:column-reverse}#spInstallLater{min-height:42px}}
+ @media(prefers-reduced-motion:reduce){#spInstallCard{animation:none}#spInstallNow,#spInstallLater{transition:none}}
+ `;
+ document.head.appendChild(styles);
+ const wrap=document.createElement('div');wrap.id='spInstallWrap';
+ const btn=document.createElement('button');btn.id='spInstallBtn';btn.type='button';btn.textContent=standalone()?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
+ const modal=document.createElement('div');modal.id='spInstallModal';
+ modal.innerHTML='<section id="spInstallCard" role="dialog" aria-modal="true" aria-labelledby="spInstallTitle" aria-describedby="spInstallCopy"><button id="spInstallClose" type="button" aria-label="Close install window">×</button><div id="spInstallMark" aria-hidden="true">🏪</div><div id="spInstallEyebrow">YOUR BUSINESS, ONE TAP AWAY</div><h2 id="spInstallTitle">Take ShopPilot with you.</h2><p id="spInstallCopy">Get a cleaner, app-like way to manage your business. Open ShopPilot directly from your device whenever you need it.</p><div id="spInstallBenefits"><div class="sp-install-benefit"><span class="sp-install-check">✓</span>Quick access from your home screen</div><div class="sp-install-benefit"><span class="sp-install-check">✓</span>A dedicated app-style window</div><div class="sp-install-benefit"><span class="sp-install-check">✓</span>No app-store download required</div></div><div id="spInstallActions"><button id="spInstallLater" type="button">Maybe later</button><button id="spInstallNow" type="button">Install ShopPilot <span aria-hidden="true">→</span></button></div><p id="spInstallHint" role="status"></p></section>';
+ const close=()=>{modal.classList.remove('open');btn.focus();};
+ const showHint=message=>{const hint=modal.querySelector('#spInstallHint');hint.textContent=message;hint.style.display='block';};
+ const open=()=>{if(standalone())showHint('ShopPilot is already installed on this device. You can open it from your apps or home screen.');modal.classList.add('open');modal.querySelector('#spInstallClose').focus();};
+ modal.querySelector('#spInstallClose').onclick=close;
+ modal.querySelector('#spInstallLater').onclick=close;
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ modal.querySelector('#spInstallNow').onclick=async()=>{
+   if(standalone()){showHint('ShopPilot is already installed on this device.');return;}
+   if(isIOS){showHint('In Safari, tap Share, then choose “Add to Home Screen” to install ShopPilot.');return;}
+   if(promptEvent){const event=promptEvent;promptEvent=null;await event.prompt();const result=await event.userChoice;if(result&&result.outcome==='accepted'){btn.textContent='✓ ShopPilot Installed';close();}return;}
+   showHint('If your browser supports installation, open its menu and choose “Install ShopPilot” or “Add to Home screen”.');
+ };
+ btn.onclick=open;wrap.append(btn);document.body.appendChild(wrap);document.body.appendChild(modal);
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))close();});
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
- window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;});
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
+ window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;close();});
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
 })();
-
-
-/* ============================================================
-   CREDIT ACCOUNTS + AUDIT & FINANCE UI
-   ============================================================ */
-let shopPilotCreditCustomers = [];
-let spCreditSaleRequestId = "";
-let spCreditPaymentRequestId = "";
-
-function spCreditOptions() {
-  const options = '<option value="">Choose customer</option>' + shopPilotCreditCustomers
-    .filter(c => c.status === "Active")
-    .map(c => '<option value="' + escapeHtml(c.customerId) + '">' + escapeHtml(c.name) + ' — ' + fmtMoney(c.balance) + '</option>')
-    .join("");
-  ["creditSaleCustomer", "creditPaymentCustomer"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = options;
-  });
-}
-
-async function loadCreditAccounts() {
-  const body = document.getElementById("creditCustomersBody");
-  if (body) body.innerHTML = '<tr><td colspan="7">Loading…</td></tr>';
-  try {
-    const response = await apiCall("/credits/data");
-    const data = response.data || {};
-    shopPilotCreditCustomers = Array.isArray(data.customers) ? data.customers : [];
-    const summary = data.summary || {};
-    document.getElementById("creditOutstanding").textContent = fmtMoney(summary.outstanding);
-    document.getElementById("creditCustomerCount").textContent = Number(summary.customerCount || 0);
-    document.getElementById("creditPaymentsReceived").textContent = fmtMoney(summary.paymentsReceived);
-    spCreditOptions();
-    filterCreditCustomers();
-  } catch (error) {
-    if (body) body.innerHTML = '<tr><td colspan="7">' + escapeHtml(error.message) + '</td></tr>';
-  }
-}
-
-function filterCreditCustomers() {
-  const query = String(document.getElementById("creditSearch")?.value || "").toLowerCase();
-  const body = document.getElementById("creditCustomersBody");
-  if (!body) return;
-  const customers = shopPilotCreditCustomers.filter(c =>
-    (String(c.name || "") + " " + String(c.phone || "")).toLowerCase().includes(query)
-  );
-  body.innerHTML = customers.length ? customers.map(c =>
-    '<tr><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.phone || "—") +
-    '</td><td>' + fmtMoney(c.totalCredit) + '</td><td>' + fmtMoney(c.totalPaid) +
-    '</td><td>' + fmtMoney(c.balance) + '</td><td>' + escapeHtml(c.lastActivityAt ? new Date(c.lastActivityAt).toLocaleString() : "—") +
-    '</td><td><button class="secondary-btn" type="button" data-credit-ledger="' + escapeHtml(c.customerId) + '">View ledger</button> <button class="secondary-btn" type="button" data-credit-edit="' + escapeHtml(c.customerId) + '">Edit</button></td></tr>'
-  ).join("") : '<tr><td colspan="7">No customers found.</td></tr>';
-  body.querySelectorAll("[data-credit-ledger]").forEach(button =>
-    button.addEventListener("click", () => loadCreditLedger(button.dataset.creditLedger))
-  );
-  body.querySelectorAll("[data-credit-edit]").forEach(button =>
-    button.addEventListener("click", () => editCreditCustomer(button.dataset.creditEdit))
-  );
-}
-
-async function editCreditCustomer(customerId) {
-  const customer = shopPilotCreditCustomers.find(item => String(item.customerId) === String(customerId));
-  if (!customer) return;
-  const name = prompt("Customer name:", customer.name || "");
-  if (name === null) return;
-  const phone = prompt("Customer phone:", customer.phone || "");
-  if (phone === null) return;
-  const limitInput = prompt("Credit limit (0 means unlimited):", String(customer.creditLimit || 0));
-  if (limitInput === null) return;
-  const creditLimit = Number(limitInput);
-  if (!name.trim() || !Number.isFinite(creditLimit) || creditLimit < 0) {
-    setMsg("creditCustomerMessage", "Enter a valid name and non-negative credit limit.", true);
-    return;
-  }
-  const status = prompt("Status: Active or Inactive", customer.status || "Active");
-  if (status === null) return;
-  if (!["Active", "Inactive"].includes(status.trim())) {
-    setMsg("creditCustomerMessage", "Status must be Active or Inactive.", true);
-    return;
-  }
-  try {
-    const response = await apiCall("/credits/customer/update", {
-      customerId, name: name.trim(), phone: phone.trim(), creditLimit, status: status.trim()
-    });
-    setMsg("creditCustomerMessage", response.message || "Customer updated.");
-    await loadCreditAccounts();
-  } catch (error) {
-    setMsg("creditCustomerMessage", error.message || "Could not update customer.", true);
-  }
-}
-
-async function addCreditCustomer(event) {
-  event.preventDefault();
-  const button = document.getElementById("creditCustomerSubmit");
-  if (button) button.disabled = true;
-  try {
-    const response = await apiCall("/credits/customer/add", {
-      name: document.getElementById("creditCustomerName").value.trim(),
-      phone: document.getElementById("creditCustomerPhone").value.trim(),
-      creditLimit: Number(document.getElementById("creditCustomerLimit").value || 0)
-    });
-    setMsg("creditCustomerMessage", response.message || "Customer added.");
-    document.getElementById("creditCustomerForm").reset();
-    await loadCreditAccounts();
-  } catch (error) { setMsg("creditCustomerMessage", error.message, true); }
-  finally { if (button) button.disabled = false; }
-}
-
-async function addCreditSale(event) {
-  event.preventDefault();
-  if (!spCreditSaleRequestId) spCreditSaleRequestId = spRequestId();
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    const response = await apiCall("/credits/sale/add", {
-      requestId: spCreditSaleRequestId,
-      customerId: document.getElementById("creditSaleCustomer").value,
-      items: [{ sku: document.getElementById("creditSaleSku").value.trim(), quantity: Number(document.getElementById("creditSaleQty").value) }],
-      amountPaidNow: Number(document.getElementById("creditSalePaid").value || 0),
-      paymentMethod: document.getElementById("creditSaleMethod").value,
-      notes: document.getElementById("creditSaleNotes").value.trim()
-    });
-    setMsg("creditSaleMessage", response.message || "Credit sale recorded.");
-    document.getElementById("creditSaleForm").reset();
-    spCreditSaleRequestId = "";
-    await loadCreditAccounts();
-  } catch (error) { setMsg("creditSaleMessage", error.message, true); }
-  finally { if (button) button.disabled = false; }
-}
-
-async function addCreditPayment(event) {
-  event.preventDefault();
-  if (!spCreditPaymentRequestId) spCreditPaymentRequestId = spRequestId();
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    const response = await apiCall("/credits/payment/add", {
-      requestId: spCreditPaymentRequestId,
-      customerId: document.getElementById("creditPaymentCustomer").value,
-      amount: Number(document.getElementById("creditPaymentAmount").value),
-      paymentMethod: document.getElementById("creditPaymentMethod").value,
-      reference: document.getElementById("creditPaymentReference").value.trim()
-    });
-    setMsg("creditPaymentMessage", response.message || "Payment recorded.");
-    document.getElementById("creditPaymentForm").reset();
-    spCreditPaymentRequestId = "";
-    await loadCreditAccounts();
-    await loadAccounts();
-  } catch (error) { setMsg("creditPaymentMessage", error.message, true); }
-  finally { if (button) button.disabled = false; }
-}
-
-async function loadCreditLedger(customerId) {
-  const panel = document.getElementById("creditLedgerPanel");
-  const body = document.getElementById("creditLedgerBody");
-  try {
-    const response = await apiCall("/credits/ledger", { customerId });
-    const entries = response.data?.entries || [];
-    body.innerHTML = entries.length ? entries.map(e =>
-      '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
-      '</td><td>' + escapeHtml(e.type) + '</td><td>' + fmtMoney(e.amount) +
-      '</td><td>' + fmtMoney(e.balance) + '</td><td>' + escapeHtml(e.paymentMethod || "—") +
-      '</td><td>' + escapeHtml(e.notes || "—") + '</td></tr>'
-    ).join("") : '<tr><td colspan="6">No ledger entries.</td></tr>';
-    panel.hidden = false;
-    setMsg("creditLedgerMessage", "Customer ledger loaded.");
-  } catch (error) { setMsg("creditLedgerMessage", error.message, true); }
-}
-
-function spFinanceRange() {
-  return {
-    from: document.getElementById("financeFrom")?.value || "",
-    to: document.getElementById("financeTo")?.value || ""
-  };
-}
-
-async function loadFinanceSummary() {
-  try {
-    const response = await apiCall("/finance/summary", spFinanceRange());
-    const d = response.data || {};
-    document.getElementById("financeRevenue").textContent = fmtMoney(d.revenue);
-    document.getElementById("financeGrossProfit").textContent = fmtMoney(d.grossProfit);
-    document.getElementById("financeNetResult").textContent = fmtMoney(d.netResult);
-    document.getElementById("financeNote").textContent = d.note || "";
-    setMsg("financeMessage", "Finance summary updated.");
-  } catch (error) { setMsg("financeMessage", error.message, true); }
-}
-
-async function exportFinanceCsv() {
-  try {
-    const response = await apiCall("/finance/export", { ...spFinanceRange(), format: "csv" });
-    const data = response.data || {};
-    if (!data.csv) throw new Error("The server did not return a CSV report.");
-    const blob = new Blob([data.csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = data.filename || "shoppilot-finance.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setMsg("financeMessage", "Finance CSV exported.");
-  } catch (error) { setMsg("financeMessage", error.message, true); }
-}
-
-function spAuditActionLabel(action) {
-  const raw = String(action || "").trim();
-  if (!raw) return "Activity";
-  return raw.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ").replace(/^\w/, c => c.toUpperCase());
-}
-
-function spAuditDetailsLabel(details, target, action) {
-  if (details === null || details === undefined || details === "") return "—";
-  let value = details;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return "—";
-    try { value = JSON.parse(trimmed); }
-    catch (_) {
-      if (/invite/i.test(String(action || "")) && target) {
-        const cleaned = trimmed.split(String(target)).join("").replace(/^[\s·,:;–—-]+|[\s·,:;–—-]+$/g, "");
-        return cleaned || "Invitation recorded";
-      }
-      return trimmed;
-    }
-  }
-  if (typeof value !== "object" || Array.isArray(value)) return String(value);
-  if (value.message) {
-    let message = String(value.message);
-    if (/invite/i.test(String(action || "")) && target) {
-      message = message.split(String(target)).join("").replace(/\s{2,}/g, " ").replace(/^[\s·,:;–—-]+|[\s·,:;–—-]+$/g, "");
-    }
-    return message || "Invitation recorded";
-  }
-  const ignored = new Set(["success", "target", "message", "timestamp", "actorUid", "actorEmail"]);
-  const entries = Object.entries(value).filter(([key, item]) => !ignored.has(key) && item !== "" && item !== null && item !== undefined);
-  return entries.length ? entries.map(([key, item]) =>
-    key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ") + ": " +
-    (typeof item === "object" ? JSON.stringify(item) : String(item))
-  ).join(" · ") : "No additional details";
-}
-
-async function loadAuditTrail() {
-  const body = document.getElementById("auditEventsBody");
-  const container = document.getElementById("auditTableContainer");
-  try {
-    const response = await apiCall("/audit/data", { limit: 100 });
-    const events = response.data?.events || [];
-    body.innerHTML = events.length ? events.map(e =>
-      '<tr><td>' + escapeHtml(e.timestamp ? new Date(e.timestamp).toLocaleString() : "—") +
-      '</td><td><div class="audit-actor"><span>' + escapeHtml(e.actorEmail || e.actorUid || "—") + '</span><span class="sp-account-role ' + (String(e.actorRole || "").toLowerCase() === "employee" ? "employee" : "") + '">' + escapeHtml(String(e.actorRole || "unknown").toUpperCase()) + '</span></div></td><td>' + escapeHtml(spAuditActionLabel(e.action)) +
-      '</td><td>' + escapeHtml(e.target || "—") +
-      '</td><td class="audit-details">' + escapeHtml(spAuditDetailsLabel(e.details, e.target, e.action)) + '</td></tr>'
-    ).join("") : '<tr><td colspan="5">No audit events recorded yet.</td></tr>';
-    if (container) container.scrollLeft = 0;
-    setMsg("auditMessage", "Audit trail updated.");
-  } catch (error) {
-    body.innerHTML = '<tr><td colspan="5">' + escapeHtml(error.message) + '</td></tr>';
-    if (container) container.scrollLeft = 0;
-    setMsg("auditMessage", error.message, true);
-  }
-}
-
-async function loadEmployeePerformance() {
-  const body = document.getElementById("employeePerformanceBody");
-  try {
-    const response = await apiCall("/finance/employee-performance", spFinanceRange());
-    const employees = response.data?.employees || [];
-    body.innerHTML = employees.length ? employees.map(e =>
-      '<tr><td>' + escapeHtml(e.email || e.uid) + '</td><td>' + Number(e.activityCount || 0) +
-      '</td><td>' + Number(e.salesActions || 0) + '</td><td>' + Number(e.expenseActions || 0) +
-      '</td><td>' + escapeHtml(e.lastActiveAt ? new Date(e.lastActiveAt).toLocaleString() : "—") + '</td></tr>'
-    ).join("") : '<tr><td colspan="5">No employee activity found for this period.</td></tr>';
-  } catch (error) { body.innerHTML = '<tr><td colspan="5">' + escapeHtml(error.message) + '</td></tr>'; }
-}
-
 </script>
   
 
