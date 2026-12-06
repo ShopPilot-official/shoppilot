@@ -4,6 +4,8 @@
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ShopPilot | Executive Dashboard</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
@@ -2553,7 +2555,23 @@ async function startBarcodeCamera(section) {
   setMsg(messageId, "Starting camera…");
   try {
     const ZXingLib = await loadBarcodeScannerLibrary();
-    if (!spBarcodeReader) spBarcodeReader = new ZXingLib.BrowserMultiFormatReader();
+    if (!spBarcodeReader) {
+      // Restrict decoding to common retail barcode formats and scan more frequently.
+      const barcodeHints = new Map();
+      if (ZXingLib.DecodeHintType && ZXingLib.BarcodeFormat) {
+        barcodeHints.set(ZXingLib.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXingLib.BarcodeFormat.EAN_13,
+          ZXingLib.BarcodeFormat.EAN_8,
+          ZXingLib.BarcodeFormat.UPC_A,
+          ZXingLib.BarcodeFormat.UPC_E,
+          ZXingLib.BarcodeFormat.CODE_128,
+          ZXingLib.BarcodeFormat.CODE_39,
+          ZXingLib.BarcodeFormat.ITF
+        ]);
+      }
+      spBarcodeReader = new ZXingLib.BrowserMultiFormatReader(barcodeHints, 150);
+      spBarcodeReader.timeBetweenDecodingAttempts = 100;
+    }
     const devices = await spBarcodeReader.listVideoInputDevices();
     if (!devices.length) throw new Error("No camera was found on this device.");
     const backCamera = devices.find(device => /back|rear|environment/i.test(device.label));
