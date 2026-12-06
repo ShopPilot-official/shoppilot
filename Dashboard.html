@@ -933,6 +933,12 @@
         <h3>Add New Product 📦</h3>
         <p class="panel-description">Register a new item in your shop inventory.</p>
         <div class="form-grid">
+          <div style="grid-column:1/-1">
+            <button type="button" class="secondary-btn" onclick="startAddProductCamera()">📷 Open Camera to Scan Barcode</button>
+            <button type="button" class="secondary-btn" id="stopAddProductCameraBtn" onclick="stopBarcodeCamera('addProduct')" style="display:none">Stop Camera</button>
+            <video id="addProductCameraVideo" playsinline muted style="display:none;width:100%;max-width:360px;margin-top:10px;border-radius:10px"></video>
+            <p id="addProductScanMessage" class="status-msg" aria-live="polite"></p>
+          </div>
           <div><label for="newSku">Product SKU / Barcode</label><input type="text" id="newSku" placeholder="e.g. SKU-001"></div>
           <div><label for="newProductName">Product Name</label><input type="text" id="newProductName" placeholder="Product name"></div>
           <div><label for="newCategory">Category</label><input type="text" id="newCategory" placeholder="e.g. Groceries"></div>
@@ -2284,7 +2290,10 @@ function navToAction(page, targetId) {
 let spTeamPresenceRefreshTimer = null;
 
 function showPage(page, element) {
-  if (page !== "products") stopBarcodeCamera("products");
+  if (page !== "products") {
+    stopBarcodeCamera("products");
+    stopBarcodeCamera("addProduct");
+  }
   if (page !== "sales") stopBarcodeCamera("sales");
   if (spTeamPresenceRefreshTimer) { clearInterval(spTeamPresenceRefreshTimer); spTeamPresenceRefreshTimer = null; }
   document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
@@ -2514,8 +2523,8 @@ function stopBarcodeCamera(section) {
   const controls = spBarcodeControls[section];
   if (controls && typeof controls.stop === "function") controls.stop();
   spBarcodeControls[section] = null;
-  const videoId = section === "products" ? "productCameraVideo" : "salesCameraVideo";
-  const buttonId = section === "products" ? "stopProductCameraBtn" : "stopSalesCameraBtn";
+  const videoId = section === "products" ? "productCameraVideo" : section === "addProduct" ? "addProductCameraVideo" : "salesCameraVideo";
+  const buttonId = section === "products" ? "stopProductCameraBtn" : section === "addProduct" ? "stopAddProductCameraBtn" : "stopSalesCameraBtn";
   const video = document.getElementById(videoId);
   if (video) {
     if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
@@ -2528,9 +2537,12 @@ function stopBarcodeCamera(section) {
 
 async function startBarcodeCamera(section) {
   const isProducts = section === "products";
-  const video = document.getElementById(isProducts ? "productCameraVideo" : "salesCameraVideo");
-  const messageId = isProducts ? "productScanMessage" : "salesScanMessage";
-  const stopButton = document.getElementById(isProducts ? "stopProductCameraBtn" : "stopSalesCameraBtn");
+  const isAddProduct = section === "addProduct";
+  const videoId = isProducts ? "productCameraVideo" : isAddProduct ? "addProductCameraVideo" : "salesCameraVideo";
+  const messageId = isProducts ? "productScanMessage" : isAddProduct ? "addProductScanMessage" : "salesScanMessage";
+  const stopButtonId = isProducts ? "stopProductCameraBtn" : isAddProduct ? "stopAddProductCameraBtn" : "stopSalesCameraBtn";
+  const video = document.getElementById(videoId);
+  const stopButton = document.getElementById(stopButtonId);
   if (!video) return;
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     setMsg(messageId, "Camera access requires HTTPS and a browser that supports camera access.", true);
@@ -2564,6 +2576,10 @@ async function startBarcodeCamera(section) {
             skuField.value = code;
           }
           lookupProductBarcode();
+        } else if (isAddProduct) {
+          const skuField = document.getElementById("newSku");
+          if (skuField) skuField.value = code;
+          setMsg(messageId, "Barcode captured. Complete the product details to add it.");
         } else {
           const input = document.getElementById("saleBarcodeScan");
           if (input) input.value = code;
@@ -2585,6 +2601,10 @@ function startProductCamera() {
 
 function startSalesCamera() {
   startBarcodeCamera("sales");
+}
+
+function startAddProductCamera() {
+  startBarcodeCamera("addProduct");
 }
 
 async function addProduct() {
