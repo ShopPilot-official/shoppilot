@@ -667,11 +667,51 @@
       #receiptModalContent, #receiptModalContent * { visibility: visible; }
       #receiptModalContent { position: absolute; left: 0; top: 0; width: 100%; }
     }
-    .sp-presence { display:inline-flex; align-items:center; gap:6px; margin-left:7px; font-size:11px; font-weight:700; white-space:nowrap; }
+
+    /* ShopPilot Team Access polish */
+    .team-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:16px 0 18px; }
+    .team-stat { min-width:0; padding:13px 14px; border:1px solid var(--border); border-radius:13px; background:linear-gradient(145deg,var(--card),var(--panel)); }
+    .team-stat-top { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.45px; }
+    .team-stat-value { display:block; margin-top:7px; color:var(--text); font-size:24px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
+    .team-stat.online .team-stat-value { color:var(--green); } .team-stat.away .team-stat-value { color:var(--amber); }
+    .team-stat.offline .team-stat-value { color:var(--muted); } .team-stat.inactive .team-stat-value { color:var(--red); }
+    .team-panel-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:6px; }
+    .team-panel-heading h3 { margin:0; }
+    .team-panel-subtitle { margin:5px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
+    .team-count-pill { flex:0 0 auto; min-width:30px; padding:5px 9px; border:1px solid var(--border); border-radius:999px; background:var(--hover); color:var(--text); text-align:center; font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
+    .team-table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:12px; }
+    .team-table-wrap .products-table { min-width:680px; }
+    .team-table-wrap .products-table td { vertical-align:middle; padding-top:14px; padding-bottom:14px; }
+    .team-member-name { display:block; font-weight:700; color:var(--text); }
+    .team-member-email { display:block; max-width:280px; color:var(--muted); font-size:11px; overflow-wrap:anywhere; margin-top:3px; }
+    .team-access-state { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px; border:1px solid var(--border); background:var(--hover); color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.3px; white-space:nowrap; }
+    .team-access-state.active { color:var(--green); border-color:rgba(16,185,129,.25); background:rgba(16,185,129,.09); }
+    .team-access-state.invited { color:var(--blue); border-color:rgba(59,130,246,.25); background:rgba(59,130,246,.09); }
+    .team-access-state.inactive { color:var(--red); border-color:rgba(239,68,68,.22); background:rgba(239,68,68,.08); }
+    .sp-presence { display:inline-flex; align-items:center; gap:6px; margin:7px 0 0; font-size:11px; font-weight:700; white-space:nowrap; }
     .sp-presence-dot { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--muted); }
-    .sp-presence.online { color:var(--green); } .sp-presence.online .sp-presence-dot { background:var(--green); }
-    .sp-presence.away { color:var(--amber); } .sp-presence.away .sp-presence-dot { background:var(--amber); }
+    .sp-presence.online { color:var(--green); } .sp-presence.online .sp-presence-dot { background:var(--green); box-shadow:0 0 0 3px rgba(16,185,129,.12); }
+    .sp-presence.away { color:var(--amber); } .sp-presence.away .sp-presence-dot { background:var(--amber); box-shadow:0 0 0 3px rgba(245,158,11,.12); }
     .sp-presence.offline { color:var(--muted); } .sp-presence.offline .sp-presence-dot { background:var(--muted); }
+    .sp-presence-detail { display:block; margin:4px 0 0 13px; color:var(--muted); font-size:10px; line-height:1.4; white-space:normal; }
+    .team-reactivate-btn { border:1px solid rgba(16,185,129,.28)!important; color:var(--green)!important; background:rgba(16,185,129,.08)!important; }
+    .team-reactivate-btn:hover { background:rgba(16,185,129,.15)!important; }
+    .team-confirm-card { width:min(460px,calc(100vw - 32px)); padding:27px; border:1px solid var(--border); border-radius:20px; background:var(--panel); box-shadow:0 28px 90px rgba(0,0,0,.48); animation:teamModalIn .18s ease-out; }
+    @keyframes teamModalIn { from { opacity:0; transform:translateY(9px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    .team-confirm-icon { width:50px; height:50px; display:grid; place-items:center; border-radius:16px; background:rgba(239,68,68,.11); color:var(--red); font-size:22px; font-weight:900; margin-bottom:17px; }
+    .team-confirm-icon.reactivate { background:rgba(16,185,129,.12); color:var(--green); }
+    .team-confirm-title { font-size:19px; font-weight:800; margin-bottom:8px; letter-spacing:-.3px; }
+    .team-confirm-copy { color:var(--muted); font-size:13px; line-height:1.65; overflow-wrap:anywhere; }
+    .team-confirm-email { display:block; margin-top:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--input); color:var(--text); font-size:12px; font-weight:700; overflow-wrap:anywhere; }
+    .team-confirm-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:25px; }
+    .team-confirm-action,.team-confirm-cancel { min-height:40px; padding:10px 16px; border-radius:10px; font-weight:750; cursor:pointer; transition:transform .15s ease,filter .15s ease; }
+    .team-confirm-action.is-danger { background:linear-gradient(135deg,#EF4444,#DC2626); color:white; border:0; }
+    .team-confirm-action.is-success { background:linear-gradient(135deg,#10B981,#059669); color:white; border:0; }
+    .team-confirm-action:hover,.team-confirm-cancel:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    .team-confirm-action:focus-visible,.team-confirm-cancel:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+    .team-confirm-danger { background:linear-gradient(135deg,#EF4444,#DC2626); color:white; border:0; }
+    .team-confirm-cancel { background:var(--card); color:var(--text); border:1px solid var(--border); }
+    @media(max-width:700px) { .team-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-stat { padding:11px; } .team-stat-value { font-size:21px; } .team-confirm-card { padding:22px; } }
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1475,14 +1515,19 @@
         </form>
       </div>
       <div class="panel">
-        <h3>Team members</h3>
-        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Access / presence</th><th>Actions</th></tr></thead><tbody id="teamMembersBody"><tr><td colspan="4">Load team members when connected.</td></tr></tbody></table></div>
+        <div class="team-panel-heading"><div><h3>Team members</h3><p class="team-panel-subtitle">Manage access and see who's currently around.</p></div><span class="team-count-pill" id="teamActiveCount">0</span></div>
+        <div class="team-overview" aria-label="Team presence summary">
+          <div class="team-stat"><span class="team-stat-top">👥 Active members</span><strong class="team-stat-value" id="teamStatActive">0</strong></div>
+          <div class="team-stat online"><span class="team-stat-top">● Online</span><strong class="team-stat-value" id="teamStatOnline">0</strong></div>
+          <div class="team-stat away"><span class="team-stat-top">◷ Away</span><strong class="team-stat-value" id="teamStatAway">0</strong></div>
+          <div class="team-stat offline"><span class="team-stat-top">○ Offline</span><strong class="team-stat-value" id="teamStatOffline">0</strong></div>
+        </div>
+        <div class="team-table-wrap"><table class="products-table"><thead><tr><th>Employee</th><th>Access / presence</th><th>Actions</th></tr></thead><tbody id="teamMembersBody"><tr><td colspan="3">Load team members when connected.</td></tr></tbody></table></div>
         <p id="teamMembersMessage" class="status-msg"></p>
       </div>
       <div class="panel">
-        <h3>Deactivated employees</h3>
-        <p class="muted">Employees listed here cannot access ShopPilot until reactivated.</p>
-        <div class="table-container"><table class="products-table"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody id="inactiveTeamMembersBody"><tr><td colspan="4">Loading deactivated employees…</td></tr></tbody></table></div>
+        <div class="team-panel-heading"><div><h3>Deactivated employees</h3><p class="team-panel-subtitle">These employees cannot sign in until you restore their access.</p></div><span class="team-count-pill" id="teamInactiveCount">0</span></div>
+        <div class="team-table-wrap"><table class="products-table"><thead><tr><th>Employee</th><th>Account status</th><th>Action</th></tr></thead><tbody id="inactiveTeamMembersBody"><tr><td colspan="3">Loading deactivated employees…</td></tr></tbody></table></div>
       </div>
       <div class="panel">
         <h3>Update employee permissions</h3>
@@ -1620,9 +1665,10 @@
     <div class="team-confirm-icon" id="teamConfirmIcon">!</div>
     <h3 class="team-confirm-title" id="teamConfirmTitle">Confirm team change</h3>
     <p class="team-confirm-copy" id="teamConfirmCopy"></p>
+    <span class="team-confirm-email" id="teamConfirmEmail"></span>
     <div class="team-confirm-actions">
-      <button type="button" class="team-confirm-cancel" onclick="resolveTeamStatusConfirm(false)">Cancel</button>
-      <button type="button" class="team-confirm-danger" id="teamConfirmAction" onclick="resolveTeamStatusConfirm(true)">Confirm</button>
+      <button type="button" class="team-confirm-cancel" id="teamConfirmCancel" onclick="resolveTeamStatusConfirm(false)">Cancel</button>
+      <button type="button" class="team-confirm-action is-danger" id="teamConfirmAction" onclick="resolveTeamStatusConfirm(true)">Confirm</button>
     </div>
   </div>
 </div>
@@ -3270,11 +3316,18 @@ function showTeamMessage(id, message, isError=false) {
 
 function spTeamPresence(member) {
   if (String(member.status || "").toLowerCase() !== "active") return null;
-  const stamp = member.lastSeen ? new Date(member.lastSeen) : null;
-  if (!stamp || Number.isNaN(stamp.getTime())) return { label: "Offline", className: "offline", lastSeenLabel: "No recent activity recorded" };
+  const raw = member.lastSeen;
+  const stamp = raw instanceof Date ? raw : (raw ? new Date(raw) : null);
+  if (!stamp || Number.isNaN(stamp.getTime())) {
+    return { label: "Offline", className: "offline", lastSeenLabel: "No recent activity recorded" };
+  }
   const age = Math.max(0, Date.now() - stamp.getTime());
   const label = age <= 90000 ? "Online" : age <= 300000 ? "Away" : "Offline";
-  return { label, className: label.toLowerCase(), lastSeenLabel: stamp.toLocaleString() };
+  const lastSeenLabel = age < 60000 ? "Active just now" :
+    age < 3600000 ? "Active " + Math.max(1, Math.floor(age / 60000)) + " min ago" :
+    age < 86400000 ? "Active " + Math.floor(age / 3600000) + " hr ago" :
+    "Last active " + stamp.toLocaleDateString();
+  return { label, className: label.toLowerCase(), lastSeenLabel };
 }
 
 let spEmployeePresenceTimer = null;
@@ -3297,35 +3350,50 @@ function spStartEmployeePresence() {
 
 async function loadTeamMembers(silent = false) {
   const table = document.getElementById("teamMembersBody");
-  if (table && !silent) table.innerHTML = '<tr><td colspan="4">Loading team members…</td></tr>';
+  const inactiveTable = document.getElementById("inactiveTeamMembersBody");
+  if (table && !silent) table.innerHTML = '<tr><td colspan="3">Loading team members…</td></tr>';
   try {
-    const response = await apiCall("/team/data");
-    const members = response.data?.members || [];
+    const response = silent ? await spSend("/team/data", {}, spRequestId()) : await apiCall("/team/data");
+    const members = Array.isArray(response.data?.members) ? response.data.members : [];
     if (!table) return;
-    const activeMembers = members.filter(member => String(member.status || "Invited").toLowerCase() !== "inactive");
+    const activeMembers = members.filter(member => !["inactive", "removed"].includes(String(member.status || "Invited").toLowerCase()));
     const inactiveMembers = members.filter(member => String(member.status || "").toLowerCase() === "inactive");
-    table.innerHTML = activeMembers.length ? activeMembers.map(member => {
+    const counts = { active: activeMembers.filter(m => String(m.status || "").toLowerCase() === "active").length, online: 0, away: 0, offline: 0 };
+    const activeRows = activeMembers.map(member => {
       const email = String(member.email || "");
       const encoded = encodeURIComponent(email);
       const status = String(member.status || "Invited");
+      const normalizedStatus = status.toLowerCase();
       const presence = spTeamPresence(member);
-      return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>' + escapeHtml(status) + (presence ? ' <span class="sp-presence ' + presence.className + '" title="Last active: ' + escapeHtml(presence.lastSeenLabel) + '"><span class="sp-presence-dot"></span>' + presence.label + '</span>' : '') + '</td><td><button type="button" class="secondary-btn" data-team-status="inactive" data-team-email="' + encoded + '">Deactivate</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Edit permissions</button></td></tr>';
-    }).join("") : '<tr><td colspan="4"><div class="empty-state">No active team members.</div></td></tr>';
+      if (presence) counts[presence.className]++;
+      const accessBadge = '<span class="team-access-state ' + (normalizedStatus === "active" ? "active" : "invited") + '">' + escapeHtml(status) + '</span>';
+      const presenceMarkup = presence
+        ? '<div class="sp-presence ' + presence.className + '"><span class="sp-presence-dot"></span>' + presence.label + '</div><span class="sp-presence-detail">' + escapeHtml(presence.lastSeenLabel) + '</span>'
+        : '<span class="sp-presence-detail">Waiting for employee to accept</span>';
+      return '<tr><td><span class="team-member-name">' + escapeHtml(member.name || "—") + '</span><span class="team-member-email">' + escapeHtml(email) + '</span></td><td>' + accessBadge + presenceMarkup + '</td><td><button type="button" class="secondary-btn" data-team-status="inactive" data-team-email="' + encoded + '">Deactivate</button> <button type="button" class="secondary-btn" data-team-edit="' + encoded + '">Permissions</button></td></tr>';
+    });
+    table.innerHTML = activeRows.length ? activeRows.join("") : '<tr><td colspan="3"><div class="empty-state">No active employees yet. Send an invitation to add someone to your team.</div></td></tr>';
 
-    const inactiveTable = document.getElementById("inactiveTeamMembersBody");
     if (inactiveTable) {
       inactiveTable.innerHTML = inactiveMembers.length ? inactiveMembers.map(member => {
         const email = String(member.email || "");
         const encoded = encodeURIComponent(email);
-        return '<tr><td>' + escapeHtml(member.name || "—") + '</td><td>' + escapeHtml(email) + '</td><td>Deactivated</td><td><button type="button" class="secondary-btn" data-team-status="active" data-team-email="' + encoded + '">Reactivate</button></td></tr>';
-      }).join("") : '<tr><td colspan="4"><div class="empty-state">No deactivated employees.</div></td></tr>';
-      inactiveTable.querySelectorAll("[data-team-status]").forEach(button => {
-        button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
-      });
+        return '<tr><td><span class="team-member-name">' + escapeHtml(member.name || "—") + '</span><span class="team-member-email">' + escapeHtml(email) + '</span></td><td><span class="team-access-state inactive">Deactivated</span></td><td><button type="button" class="secondary-btn team-reactivate-btn" data-team-status="active" data-team-email="' + encoded + '">↻ Reactivate</button></td></tr>';
+      }).join("") : '<tr><td colspan="3"><div class="empty-state">No deactivated employees. Your team access is up to date.</div></td></tr>';
     }
 
-    table.querySelectorAll("[data-team-status]").forEach(button => {
-      button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
+    const setCount = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = String(value); };
+    setCount("teamActiveCount", activeMembers.length);
+    setCount("teamInactiveCount", inactiveMembers.length);
+    setCount("teamStatActive", counts.active);
+    setCount("teamStatOnline", counts.online);
+    setCount("teamStatAway", counts.away);
+    setCount("teamStatOffline", counts.offline);
+
+    [table, inactiveTable].filter(Boolean).forEach(target => {
+      target.querySelectorAll("[data-team-status]").forEach(button => {
+        button.addEventListener("click", () => changeTeamMemberStatus(decodeURIComponent(button.dataset.teamEmail), button.dataset.teamStatus));
+      });
     });
     table.querySelectorAll("[data-team-edit]").forEach(button => {
       button.addEventListener("click", () => {
@@ -3340,7 +3408,8 @@ async function loadTeamMembers(silent = false) {
       });
     });
   } catch (error) {
-    if (table) table.innerHTML = '<tr><td colspan="4">' + escapeHtml(error.message || "Could not load team members.") + '</td></tr>';
+    if (table && !silent) table.innerHTML = '<tr><td colspan="3">' + escapeHtml(error.message || "Could not load team members.") + '</td></tr>';
+    if (silent) console.warn("Team presence refresh failed:", error);
   }
 }
 
@@ -3385,6 +3454,7 @@ async function saveTeamPermissions(event) {
 }
 
 let spTeamStatusConfirmResolver = null;
+let spTeamStatusPreviousFocus = null;
 
 function resolveTeamStatusConfirm(confirmed) {
   const modal = document.getElementById("teamStatusConfirmModal");
@@ -3394,27 +3464,41 @@ function resolveTeamStatusConfirm(confirmed) {
     spTeamStatusConfirmResolver = null;
     resolve(Boolean(confirmed));
   }
+  if (spTeamStatusPreviousFocus && typeof spTeamStatusPreviousFocus.focus === "function") {
+    spTeamStatusPreviousFocus.focus();
+  }
 }
 
 function confirmTeamStatusChange(email, status) {
   const deactivate = status === "inactive";
   const modal = document.getElementById("teamStatusConfirmModal");
-  document.getElementById("teamConfirmIcon").textContent = deactivate ? "!" : "✓";
-  document.getElementById("teamConfirmTitle").textContent = deactivate ? "Deactivate team member?" : "Reactivate team member?";
-  document.getElementById("teamConfirmCopy").textContent = deactivate
-    ? "This will disable access for " + email + ". You can reactivate this member later."
-    : "This will restore access for " + email + ".";
+  const icon = document.getElementById("teamConfirmIcon");
   const action = document.getElementById("teamConfirmAction");
-  action.textContent = deactivate ? "Deactivate member" : "Reactivate member";
-  action.classList.toggle("team-confirm-danger", deactivate);
-  if (!deactivate) {
-    action.style.background = "linear-gradient(135deg,#10B981,#059669)";
-  } else {
-    action.style.background = "";
-  }
+  const cancel = document.getElementById("teamConfirmCancel");
+  spTeamStatusPreviousFocus = document.activeElement;
+  icon.textContent = deactivate ? "!" : "✓";
+  icon.classList.toggle("reactivate", !deactivate);
+  document.getElementById("teamConfirmTitle").textContent = deactivate ? "Deactivate employee?" : "Restore employee access?";
+  document.getElementById("teamConfirmCopy").textContent = deactivate
+    ? "This employee will immediately lose access to this ShopPilot workspace. You can restore access at any time."
+    : "This employee will be able to sign in and use the permissions you've assigned.";
+  document.getElementById("teamConfirmEmail").textContent = email;
+  action.textContent = deactivate ? "Deactivate employee" : "Reactivate employee";
+  action.classList.toggle("is-danger", deactivate);
+  action.classList.toggle("is-success", !deactivate);
+  action.style.background = "";
   modal.classList.add("open");
+  window.setTimeout(() => cancel?.focus(), 0);
   return new Promise(resolve => { spTeamStatusConfirmResolver = resolve; });
 }
+
+document.addEventListener("keydown", event => {
+  const modal = document.getElementById("teamStatusConfirmModal");
+  if (event.key === "Escape" && modal?.classList.contains("open")) {
+    event.preventDefault();
+    resolveTeamStatusConfirm(false);
+  }
+});
 
 async function changeTeamMemberStatus(email, status) {
   if (!await confirmTeamStatusChange(email, status)) return;
