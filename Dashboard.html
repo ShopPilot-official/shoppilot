@@ -3830,18 +3830,56 @@ window.addEventListener("load", function() {
 <script id="shoppilot-pwa">
 (()=>{
  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
  let promptEvent=null;
- const wrap=document.createElement('div'); wrap.id='spInstallWrap';
- const btn=document.createElement('button'); btn.id='spInstallBtn'; btn.type='button'; btn.textContent=standalone?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
- const help=document.createElement('div'); help.id='spInstallHelp'; help.innerHTML='<button type="button" aria-label="Close">×</button><strong>Install ShopPilot</strong><br>On iPhone/iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.<br>On Android or Windows: use your browser’s Install option.';
- help.querySelector('button').onclick=()=>help.style.display='none';
- btn.onclick=async()=>{ if(standalone){help.style.display='block';return;} if(isIOS){help.style.display='block';return;} if(promptEvent){promptEvent.prompt(); const result=await promptEvent.userChoice; if(result&&result.outcome==='accepted') btn.textContent='✓ ShopPilot Installed'; promptEvent=null; return;} help.style.display='block'; };
- wrap.append(btn,help); document.body.appendChild(wrap);
+ const styles=document.createElement('style');
+ styles.textContent=`
+ #spInstallModal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,23,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+ #spInstallModal.open{display:flex}
+ #spInstallCard{position:relative;width:min(460px,100%);overflow:hidden;border:1px solid rgba(148,163,184,.22);border-radius:25px;padding:30px;background:linear-gradient(150deg,#14233d 0%,#0b1426 72%);color:#f8fafc;box-shadow:0 30px 100px rgba(0,0,0,.48);animation:spInstallIn .22s ease-out}
+ #spInstallCard:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#06b6d4,#3b82f6,#10b981)}
+ #spInstallClose{position:absolute;right:17px;top:15px;width:36px;height:36px;border:1px solid rgba(148,163,184,.22);border-radius:11px;background:rgba(255,255,255,.06);color:#cbd5e1;font-size:22px;cursor:pointer}
+ #spInstallMark{width:68px;height:68px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#1d9bf0,#2563eb);box-shadow:0 12px 30px rgba(37,99,235,.3);font-size:32px;margin:5px 0 22px}
+ #spInstallEyebrow{font-size:10px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase;color:#67e8f9}
+ #spInstallTitle{margin:8px 0 9px;font-size:25px;line-height:1.2;letter-spacing:-.7px;font-weight:850;color:#fff}
+ #spInstallCopy{margin:0;color:#b8c6d9;font-size:13px;line-height:1.7}
+ #spInstallBenefits{display:grid;gap:11px;margin:22px 0 25px;padding:16px;border:1px solid rgba(148,163,184,.16);border-radius:15px;background:rgba(255,255,255,.045)}
+ .sp-install-benefit{display:flex;align-items:center;gap:10px;color:#e2e8f0;font-size:12px}
+ .sp-install-check{width:22px;height:22px;display:grid;place-items:center;flex:0 0 22px;border-radius:8px;background:rgba(16,185,129,.14);color:#6ee7b7;font-weight:900}
+ #spInstallActions{display:flex;gap:10px}
+ #spInstallNow,#spInstallLater{min-height:46px;border-radius:12px;padding:0 17px;font-size:13px;font-weight:800;cursor:pointer;transition:transform .15s,filter .15s}
+ #spInstallNow{flex:1;border:0;color:white;background:linear-gradient(100deg,#2563eb,#0891b2);box-shadow:0 8px 22px rgba(37,99,235,.25)}
+ #spInstallLater{border:1px solid rgba(148,163,184,.24);background:rgba(255,255,255,.05);color:#dbeafe}
+ #spInstallNow:hover,#spInstallLater:hover{filter:brightness(1.12);transform:translateY(-1px)}
+ #spInstallNow:focus-visible,#spInstallLater:focus-visible,#spInstallClose:focus-visible{outline:3px solid #67e8f9;outline-offset:3px}
+ #spInstallHint{display:none;margin:15px 0 0;padding:12px 13px;border-radius:11px;background:rgba(6,182,212,.1);color:#bae6fd;font-size:12px;line-height:1.6}
+ @keyframes spInstallIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+ @media(max-width:480px){#spInstallCard{padding:25px 21px;border-radius:21px}#spInstallTitle{font-size:23px}#spInstallActions{flex-direction:column-reverse}#spInstallLater{min-height:42px}}
+ @media(prefers-reduced-motion:reduce){#spInstallCard{animation:none}#spInstallNow,#spInstallLater{transition:none}}
+ `;
+ document.head.appendChild(styles);
+ const wrap=document.createElement('div');wrap.id='spInstallWrap';
+ const btn=document.createElement('button');btn.id='spInstallBtn';btn.type='button';btn.textContent=standalone()?'✓ ShopPilot Installed':'⬇ Install ShopPilot';
+ const modal=document.createElement('div');modal.id='spInstallModal';
+ modal.innerHTML='<section id="spInstallCard" role="dialog" aria-modal="true" aria-labelledby="spInstallTitle" aria-describedby="spInstallCopy"><button id="spInstallClose" type="button" aria-label="Close install window">×</button><div id="spInstallMark" aria-hidden="true">🏪</div><div id="spInstallEyebrow">YOUR BUSINESS, ONE TAP AWAY</div><h2 id="spInstallTitle">Take ShopPilot with you.</h2><p id="spInstallCopy">Get a cleaner, app-like way to manage your business. Open ShopPilot directly from your device whenever you need it.</p><div id="spInstallBenefits"><div class="sp-install-benefit"><span class="sp-install-check">✓</span>Quick access from your home screen</div><div class="sp-install-benefit"><span class="sp-install-check">✓</span>A dedicated app-style window</div><div class="sp-install-benefit"><span class="sp-install-check">✓</span>No app-store download required</div></div><div id="spInstallActions"><button id="spInstallLater" type="button">Maybe later</button><button id="spInstallNow" type="button">Install ShopPilot <span aria-hidden="true">→</span></button></div><p id="spInstallHint" role="status"></p></section>';
+ const close=()=>{modal.classList.remove('open');btn.focus();};
+ const showHint=message=>{const hint=modal.querySelector('#spInstallHint');hint.textContent=message;hint.style.display='block';};
+ const open=()=>{if(standalone())showHint('ShopPilot is already installed on this device. You can open it from your apps or home screen.');modal.classList.add('open');modal.querySelector('#spInstallClose').focus();};
+ modal.querySelector('#spInstallClose').onclick=close;
+ modal.querySelector('#spInstallLater').onclick=close;
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ modal.querySelector('#spInstallNow').onclick=async()=>{
+   if(standalone()){showHint('ShopPilot is already installed on this device.');return;}
+   if(isIOS){showHint('In Safari, tap Share, then choose “Add to Home Screen” to install ShopPilot.');return;}
+   if(promptEvent){const event=promptEvent;promptEvent=null;await event.prompt();const result=await event.userChoice;if(result&&result.outcome==='accepted'){btn.textContent='✓ ShopPilot Installed';close();}return;}
+   showHint('If your browser supports installation, open its menu and choose “Install ShopPilot” or “Add to Home screen”.');
+ };
+ btn.onclick=open;wrap.append(btn);document.body.appendChild(wrap);document.body.appendChild(modal);
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))close();});
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
- window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;});
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
-})();
+ window.addEventListener('appinstalled',()=>{btn.textContent='✓ ShopPilot Installed';promptEvent=null;close();});
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(err=>console.warn('PWA setup:',err)));}
+})();;
 
 
 /* ============================================================
