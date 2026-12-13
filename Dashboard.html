@@ -3735,7 +3735,7 @@ function applyShopCustomization(value) {
   spShopCustomization = normalizeShopCustomization(value); applyTheme(spShopCustomization.theme);
   const colors = SP_CUSTOM_ACCENTS[spShopCustomization.accent]; document.documentElement.style.setProperty("--blue",colors[0]); document.documentElement.style.setProperty("--cyan",colors[1]);
   document.body.classList.toggle("sp-compact",spShopCustomization.compact);
-  const ids = {revenue:"revenue",grossProfit:"grossProfit",expenses:"totalExpenses",products:"totalProducts"};
+  const ids = {revenue:"revenue",grossProfit:"grossProfit",expenses:"dashboardExpenses",products:"totalProducts"};
   Object.entries(ids).forEach(([key,id]) => { const card=document.getElementById(id)?.closest(".metric"); if(card) card.classList.toggle("sp-custom-hidden",spShopCustomization.widgets[key] === false); });
 }
 function fillShopCustomizationForm(value) {
@@ -3943,6 +3943,7 @@ async function startShopPilotDashboard() {
     if (verifiedOnline && accessRole === "employee") spStartEmployeePresence();
     applyTheme(document.documentElement.getAttribute("data-theme"));
     await loadSettings();
+    await loadShopCustomization();
 
     const welcomeMsg = document.getElementById("welcomeMessage");
     if (welcomeMsg) welcomeMsg.textContent = "Welcome back to " + shopDisplayName + " 👋";
