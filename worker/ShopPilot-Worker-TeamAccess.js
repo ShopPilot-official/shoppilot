@@ -47,6 +47,8 @@ export default {
       "/reports/data": "getReports",
       "/settings/data": "getShopSettings",
       "/settings/save": "saveShopSettings",
+      "/customization/data": "getShopCustomization",
+      "/customization/save": "saveShopCustomization",
       "/accounts/data": "getAccounts",
       "/accounts/entry": "addMoneyEntry",
       "/accounts/reconcile": "saveReconciliation",
