@@ -131,6 +131,14 @@ function doPost(e) {
         ).message;
         break;
 
+      case "getShopCustomization":
+        data = getShopCustomization_(ss);
+        break;
+
+      case "saveShopCustomization":
+        message = saveShopCustomization_(ss, body.customization).message;
+        break;
+
       case "addProduct":
         enforceSubscriptionLimit_(ss, "products");
         message = addNewProductForShop_(
@@ -279,6 +287,7 @@ function doPost(e) {
       "addExpense", "editExpense", "deleteExpense",
       "addMoneyEntry", "saveReconciliation",
       "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",
+      "saveShopCustomization",
       "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
     ];
     if (auditedActions.includes(body.action)) {
@@ -1298,6 +1307,27 @@ function getShopSettingsForShop_(ss) {
   return settings;
 }
 
+const SP_CUSTOMIZATION_SHEET = "App Customization";
+const SP_CUSTOMIZATION_HEADERS = ["Setting", "Value"];
+function getShopCustomizationSheet_(ss) {
+  let sh=ss.getSheetByName(SP_CUSTOMIZATION_SHEET);
+  if(!sh){sh=ss.insertSheet(SP_CUSTOMIZATION_SHEET);sh.getRange(1,1,1,SP_CUSTOMIZATION_HEADERS.length).setValues([SP_CUSTOMIZATION_HEADERS]);sh.setFrozenRows(1);}
+  return sh;
+}
+function getShopCustomization_(ss) {
+  const sh=getShopCustomizationSheet_(ss),raw=sh.getLastRow()<2?"":sh.getRange(2,2).getValue();let saved={};
+  try{saved=raw?JSON.parse(String(raw)):{};}catch(_){}
+  const widgets=saved.widgets&&typeof saved.widgets==="object"?saved.widgets:{};
+  return {customization:{theme:saved.theme==="light"?"light":"dark",accent:["blue","green","purple","orange"].includes(saved.accent)?saved.accent:"blue",compact:saved.compact===true,widgets:{revenue:widgets.revenue!==false,grossProfit:widgets.grossProfit!==false,expenses:widgets.expenses!==false,products:widgets.products!==false}}};
+}
+function saveShopCustomization_(ss,value) {
+  if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Workspace customization is invalid.");
+  const current=getShopCustomization_(ss).customization,widgets=value.widgets&&typeof value.widgets==="object"?value.widgets:{};
+  const customization={theme:value.theme==="light"?"light":"dark",accent:["blue","green","purple","orange"].includes(value.accent)?value.accent:"blue",compact:value.compact===true,widgets:{revenue:widgets.revenue===undefined?current.widgets.revenue:widgets.revenue===true,grossProfit:widgets.grossProfit===undefined?current.widgets.grossProfit:widgets.grossProfit===true,expenses:widgets.expenses===undefined?current.widgets.expenses:widgets.expenses===true,products:widgets.products===undefined?current.widgets.products:widgets.products===true}};
+  const sh=getShopCustomizationSheet_(ss);sh.getRange(2,1,1,2).setValues([["workspace",JSON.stringify(customization)]]);
+  return {success:true,message:"Workspace customization saved."};
+}
+
 function saveShopSettingsForShop_(ss, settings) {
   if (!settings || typeof settings !== "object") throw new Error("Settings information is missing.");
   const sheet = getOrCreateSettingsSheet_(ss);
@@ -1657,6 +1687,7 @@ const SP_ACTION_PERMISSION = {
   editExpense: "expenses.update", deleteExpense: "expenses.delete",
   getReports: "reports.view",
   getShopSettings: "settings.view", saveShopSettings: "settings.update",
+  getShopCustomization: "settings.view", saveShopCustomization: "settings.update",
   getAccounts: "accounts.view", addMoneyEntry: "accounts.create",
   saveReconciliation: "accounts.reconcile",
   getCreditAccounts: "credits.view",

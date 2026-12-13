@@ -714,6 +714,10 @@
     .team-confirm-danger { background:linear-gradient(135deg,#EF4444,#DC2626); color:white; border:0; }
     .team-confirm-cancel { background:var(--card); color:var(--text); border:1px solid var(--border); }
     @media(max-width:700px) { .team-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-stat { padding:11px; } .team-stat-value { font-size:21px; } .team-confirm-card { padding:22px; } }
+    body.sp-compact .panel { padding: 14px; }
+    body.sp-compact .metric { padding: 12px; }
+    body.sp-compact .welcome { margin-bottom: 12px; }
+    .sp-custom-hidden { display: none !important; }
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -799,6 +803,7 @@
 
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
+        <div class="nav-item" data-page="customize" onclick="showPage('customize', this)"><span class="nav-icon">🎨</span> Customize App</div>
     </div>
   </aside>
 
@@ -1586,6 +1591,27 @@
       </div>
     </section>
 
+    <!-- CUSTOMIZATION STUDIO -->
+    <section class="page-section" id="customize">
+      <div class="welcome"><h2>Customization Studio 🎨</h2><p>Personalize your ShopPilot workspace. Changes apply only to this shop.</p></div>
+      <div class="panel"><h3>Appearance</h3><p class="panel-description">Choose a theme and accent colour for your workspace.</p>
+        <div class="form-grid">
+          <div><label for="spCustomTheme">Workspace theme</label><select id="spCustomTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+          <div><label for="spCustomAccent">Accent colour</label><select id="spCustomAccent"><option value="blue">Ocean blue</option><option value="green">Emerald</option><option value="purple">Violet</option><option value="orange">Amber</option></select></div>
+          <label><input type="checkbox" id="spCustomCompact"> Compact workspace spacing</label>
+        </div>
+      </div>
+      <div class="panel"><h3>Dashboard layout</h3><p class="panel-description">Choose which summary cards appear. Hiding a card never deletes business records.</p>
+        <div class="form-grid" id="spCustomWidgets">
+          <label><input type="checkbox" data-sp-widget="revenue"> Total revenue</label><label><input type="checkbox" data-sp-widget="grossProfit"> Gross profit</label>
+          <label><input type="checkbox" data-sp-widget="expenses"> Expenses</label><label><input type="checkbox" data-sp-widget="products"> Product count</label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;"><button type="button" class="secondary-btn" onclick="previewShopCustomization()">Preview changes</button><button type="button" class="primary-btn" id="saveCustomizationBtn" onclick="saveShopCustomization()">Save workspace</button><button type="button" class="secondary-btn" onclick="resetShopCustomization()">Reset defaults</button></div>
+        <p id="customizationMessage" class="status-msg" aria-live="polite"></p>
+      </div>
+      <div class="panel"><h3>Coming next</h3><p class="panel-description">Custom fields, custom modules, workflow automation and form builder are planned for later stages. Core sales, inventory and financial calculations will remain protected.</p></div>
+    </section>
+
     <!-- SETTINGS -->
     <section class="page-section" id="settings">
       <div class="welcome">
@@ -1802,7 +1828,7 @@ const SP_DB_VERSION = 1;
 const SP_READ_PATHS = new Set([
   "/dashboard/data", "/dashboard/chart-data", "/products/data",
   "/sales/data", "/expenses/data", "/reports/data",
-  "/settings/data", "/accounts/data", "/subscription/data",
+  "/settings/data", "/customization/data", "/accounts/data", "/subscription/data",
   "/credits/data", "/credits/ledger", "/credits/statement",
   "/audit/data", "/finance/summary", "/finance/employee-performance",
   "/access/profile", "/team/data"
@@ -1811,7 +1837,7 @@ const SP_WRITE_PATHS = new Set([
   "/products/add", "/products/edit", "/products/delete",
   "/sales/add", "/sales/edit", "/sales/delete",
   "/expenses/add", "/expenses/edit", "/expenses/delete",
-  "/settings/save", "/accounts/entry", "/accounts/reconcile",
+  "/settings/save", "/customization/save", "/accounts/entry", "/accounts/reconcile",
   "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add"
 ]);
@@ -2315,7 +2341,8 @@ function showPage(page, element) {
     credits: "Credit Accounts",
     audit: "Audit & Finance",
     team: "Team Access",
-    settings: "Settings"
+    settings: "Settings",
+    customize: "Customization Studio"
   };
 
   const headerTitle = document.getElementById("headerTitle");
@@ -2337,6 +2364,7 @@ function showPage(page, element) {
   if (page === "audit") { loadFinanceSummary(); loadAuditTrail(); loadEmployeePerformance(); }
   if (page === "accounts") loadAccounts();
   if (page === "settings") loadSettings();
+  if (page === "customize") loadShopCustomization();
 }
 
 function toggleMenu() {
@@ -3692,6 +3720,41 @@ async function saveSettings() {
   }
 }
 
+const SP_CUSTOM_DEFAULTS = Object.freeze({theme:"dark",accent:"blue",compact:false,widgets:{revenue:true,grossProfit:true,expenses:true,products:true}});
+let spShopCustomization = JSON.parse(JSON.stringify(SP_CUSTOM_DEFAULTS));
+const SP_CUSTOM_ACCENTS = {blue:["#3B82F6","#06B6D4"],green:["#10B981","#34D399"],purple:["#8B5CF6","#A78BFA"],orange:["#F59E0B","#FBBF24"]};
+function normalizeShopCustomization(value) {
+  const v = value && typeof value === "object" ? value : {}, widgets = v.widgets && typeof v.widgets === "object" ? v.widgets : {};
+  return {theme:v.theme === "light" ? "light" : "dark",accent:Object.prototype.hasOwnProperty.call(SP_CUSTOM_ACCENTS,v.accent) ? v.accent : "blue",compact:v.compact === true,widgets:{revenue:widgets.revenue !== false,grossProfit:widgets.grossProfit !== false,expenses:widgets.expenses !== false,products:widgets.products !== false}};
+}
+function readShopCustomizationForm() {
+  const widgets = {}; document.querySelectorAll("[data-sp-widget]").forEach(el => { widgets[el.dataset.spWidget] = !!el.checked; });
+  return normalizeShopCustomization({theme:document.getElementById("spCustomTheme")?.value,accent:document.getElementById("spCustomAccent")?.value,compact:document.getElementById("spCustomCompact")?.checked,widgets});
+}
+function applyShopCustomization(value) {
+  spShopCustomization = normalizeShopCustomization(value); applyTheme(spShopCustomization.theme);
+  const colors = SP_CUSTOM_ACCENTS[spShopCustomization.accent]; document.documentElement.style.setProperty("--blue",colors[0]); document.documentElement.style.setProperty("--cyan",colors[1]);
+  document.body.classList.toggle("sp-compact",spShopCustomization.compact);
+  const ids = {revenue:"revenue",grossProfit:"grossProfit",expenses:"dashboardExpenses",products:"totalProducts"};
+  Object.entries(ids).forEach(([key,id]) => { const card=document.getElementById(id)?.closest(".metric"); if(card) card.classList.toggle("sp-custom-hidden",spShopCustomization.widgets[key] === false); });
+}
+function fillShopCustomizationForm(value) {
+  const v=normalizeShopCustomization(value); const theme=document.getElementById("spCustomTheme"),accent=document.getElementById("spCustomAccent"),compact=document.getElementById("spCustomCompact");
+  if(theme)theme.value=v.theme;if(accent)accent.value=v.accent;if(compact)compact.checked=v.compact;
+  document.querySelectorAll("[data-sp-widget]").forEach(el=>{el.checked=v.widgets[el.dataset.spWidget] !== false;});
+}
+async function loadShopCustomization() {
+  try { const response=await apiCall("/customization/data"); const value=response.data?.customization || SP_CUSTOM_DEFAULTS; fillShopCustomizationForm(value); applyShopCustomization(value); setMsg("customizationMessage","Your saved workspace settings are loaded."); }
+  catch(error){setMsg("customizationMessage",error.message || "Could not load workspace settings.",true);}
+}
+function previewShopCustomization(){const value=readShopCustomizationForm();applyShopCustomization(value);setMsg("customizationMessage","Preview applied on this device. Save to keep it for this shop.");}
+async function saveShopCustomization(){
+  const button=document.getElementById("saveCustomizationBtn"),customization=readShopCustomizationForm();if(button)button.disabled=true;setMsg("customizationMessage","Saving workspace settings...");
+  try{await apiCall("/customization/save",{customization});applyShopCustomization(customization);setMsg("customizationMessage","Workspace customization saved for this shop.");}
+  catch(error){setMsg("customizationMessage",error.message || "Could not save customization.",true);}finally{if(button)button.disabled=false;}
+}
+function resetShopCustomization(){fillShopCustomizationForm(SP_CUSTOM_DEFAULTS);applyShopCustomization(SP_CUSTOM_DEFAULTS);setMsg("customizationMessage","Default preview applied. Save workspace to keep the defaults.");}
+
 function shareEndOfDayReport() {
   const rev = document.getElementById("reportRevenue")?.textContent || "0";
   const summary = `📊 *${String(shopDisplayName || "MY SHOP").toUpperCase()} - DAILY SUMMARY*\n\n💰 Total Revenue: ${rev}\n\n_Generated via ShopPilot_`;
@@ -3880,6 +3943,7 @@ async function startShopPilotDashboard() {
     if (verifiedOnline && accessRole === "employee") spStartEmployeePresence();
     applyTheme(document.documentElement.getAttribute("data-theme"));
     await loadSettings();
+    await loadShopCustomization();
 
     const welcomeMsg = document.getElementById("welcomeMessage");
     if (welcomeMsg) welcomeMsg.textContent = "Welcome back to " + shopDisplayName + " 👋";
