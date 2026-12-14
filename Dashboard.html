@@ -4598,6 +4598,11 @@ async function startShopPilotDashboard() {
 
     loadDashboardChart();
     await Promise.all([loadDashboardData(), loadProducts()]);
+    try {
+      if (localStorage.getItem("spShopPilotSignupSetup")) {
+        navTo("ai-builder");
+      }
+    } catch (_) {}
   } catch (error) {
     console.warn("ShopPilot startup:", error);
     const status = document.getElementById("spOfflineStatus");
