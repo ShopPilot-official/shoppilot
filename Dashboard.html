@@ -1715,7 +1715,7 @@
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">◈</span><h3>Data structure</h3></div><div id="spAiBuilderEntities"></div></div>
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">⤳</span><h3>Workflows</h3></div><ul id="spAiBuilderWorkflows"></ul></div>
         </div>
-        <div class="sp-ai-questions-card" id="spAiBuilderQuestionsWrap" hidden><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">?</span><h3>Let's clarify a few things</h3></div><ul id="spAiBuilderQuestions"></ul></div>
+        <div class="sp-ai-questions-card" id="spAiBuilderQuestionsWrap" hidden><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">?</span><h3>Let's clarify a few things</h3></div><div id="spAiBuilderQuestions"></div></div>
         <div class="sp-ai-editor-panel">
           <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">CUSTOMISE YOUR BLUEPRINT</span><h3>Make it yours</h3><p class="panel-description">Answer questions, add requirements and edit any item before applying.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">All changes saved in this draft</span></div>
           <div class="sp-ai-answer-actions"><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers to plan</button></div>
@@ -4168,6 +4168,8 @@ function generateShopPilotAppPlan() {
   setMsg("spAiBuilderMessage", "Building your plan from ShopPilot's free templates...");
   try {
     const plan = buildShopPilotTemplatePlan(value);
+    spAiOriginalPlan = spAiClone(plan);
+    spAiAnswers = {};
     renderShopPilotAppPlan(plan);
     setMsg("spAiBuilderMessage", "Your template-based plan is ready. Review it below; nothing has been changed.");
   } catch (error) {
