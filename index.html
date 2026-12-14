@@ -401,7 +401,7 @@
             <h3 style="margin:12px 0 8px;color:#f8fafc;">Let's set up your workspace</h3>
             <p style="color:#a8bad4;font-size:13px;line-height:1.6;margin-bottom:16px;">Choose your business type and the tools you need. We'll prepare a starting blueprint in ShopPilot App Studio.</p>
             <label for="spSignupBusinessType">What kind of business do you run?</label>
-            <select id="spSignupBusinessType" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;">
+            <select id="spSignupBusinessType" onchange="toggleShopPilotOtherBusiness()" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;">
               <option value="">Choose a business type</option><option value="supermarket">Supermarket / Grocery</option><option value="retail shop">Retail shop</option><option value="restaurant">Restaurant / Café</option><option value="salon">Salon / Barbershop</option><option value="pharmacy">Pharmacy</option><option value="other business">Other business</option>
             </select>
             <div id="spSignupOtherWrap" style="display:none;margin-top:14px;">
@@ -568,14 +568,25 @@
       document.getElementById("authMessage").textContent = "";
     }
 
-    document.getElementById("spSignupBusinessType").addEventListener("change", function() {
+    function toggleShopPilotOtherBusiness() {
+      const businessTypeSelect = document.getElementById("spSignupBusinessType");
       const otherWrap = document.getElementById("spSignupOtherWrap");
       const otherInput = document.getElementById("spSignupOtherType");
-      const isOther = this.value === "other business";
+      if (!businessTypeSelect || !otherWrap || !otherInput) return;
+      const isOther = businessTypeSelect.value === "other business";
       otherWrap.style.display = isOther ? "block" : "none";
       otherInput.required = isOther;
-      if (!isOther) otherInput.value = "";
-    });
+      otherInput.disabled = !isOther;
+      otherInput.setAttribute("aria-hidden", String(!isOther));
+      if (isOther) {
+        otherInput.placeholder = "Enter your business type (e.g. hardware store)";
+      } else {
+        otherInput.value = "";
+      }
+    }
+
+    // Keep the conditional field in sync whenever the signup form is shown.
+    toggleShopPilotOtherBusiness();
 
     function continueShopPilotSignup() {
       const selectedType = document.getElementById("spSignupBusinessType").value;
