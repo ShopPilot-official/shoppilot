@@ -1761,7 +1761,7 @@
             <div class="sp-ai-decision-heading"><div><span class="sp-ai-step">BUSINESS REQUIREMENTS</span><h3>Let’s configure the details</h3><p>Answer the questions that will shape this proposal. You can revise every answer before previewing.</p></div><span class="sp-ai-decision-count" id="spAiDecisionCount">0 / 0 COMPLETE</span></div>
             <div class="sp-ai-question-progress"><span id="spAiQuestionProgressBar"></span></div>
             <div id="spAiBuilderQuestions" class="sp-ai-question-list"></div>
-            <div class="sp-ai-decision-footer"><span>Answers are saved to this browser’s draft and added to the proposed workflow preferences.</span><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers <span>✓</span></button></div>
+            <div class="sp-ai-decision-footer"><span>Save your answers to this browser and update the proposed workflow preferences. Nothing is activated.</span><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers &amp; update plan <span>✓</span></button></div>
           </div>
           <div class="sp-ai-editor-panel">
             <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">BLUEPRINT EDITOR</span><h3>Fine-tune your application</h3><p class="panel-description">Add, rename or remove proposed items. These edits affect the blueprint only.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">Draft not yet saved</span></div>
@@ -3977,6 +3977,7 @@ function spAiStorageKey() {
   return "spAiBuilderDraft:" + uid;
 }
 function spAiLoadDraft() {
+  if (spAiCurrentPlan) { spAiGoStage(2); return; }
   try {
     const saved = JSON.parse(localStorage.getItem(spAiStorageKey()) || "null");
     if (!saved || !saved.plan) return;
@@ -3999,7 +4000,7 @@ function spAiSaveDraft() {
     const history = JSON.parse(localStorage.getItem(historyKey) || "[]");
     const fingerprint = JSON.stringify(snapshot.plan);
     if (!history.length || history[0].fingerprint !== fingerprint) {
-      history.unshift({id:Date.now(), savedAt:new Date().toISOString(), plan:spAiClone(snapshot.plan), fingerprint, summary:"Draft checkpoint"});
+      history.unshift({id:Date.now(), savedAt:new Date().toISOString(), plan:spAiClone(snapshot.plan), answers:spAiClone(snapshot.answers), original:snapshot.original?spAiClone(snapshot.original):null, fingerprint, summary:"Draft checkpoint"});
       localStorage.setItem(historyKey, JSON.stringify(history.slice(0,10)));
     }
     const status = document.getElementById("spAiBuilderEditStatus");
@@ -4076,7 +4077,7 @@ function spAiRestoreDraftCheckpoint(id) {
   try {
     const history=JSON.parse(localStorage.getItem(spAiStorageKey()+":history")||"[]");
     const item=history.find(entry=>entry.id===id); if(!item) throw new Error("Draft checkpoint not found.");
-    spAiCurrentPlan=spAiClone(item.plan); renderShopPilotAppPlan(spAiCurrentPlan); spAiGoStage(2); spAiSaveDraft();
+    spAiCurrentPlan=spAiClone(item.plan); spAiAnswers=item.answers&&typeof item.answers==="object"?spAiClone(item.answers):{}; spAiOriginalPlan=item.original?spAiClone(item.original):spAiClone(item.plan); renderShopPilotAppPlan(spAiCurrentPlan); spAiGoStage(2); spAiSaveDraft();
     setMsg("spAiBuilderMessage","Local draft checkpoint restored. The live application was not changed.");
   } catch(error) { setMsg("spAiBuilderMessage",error.message||"Could not restore this draft.",true); }
 }
