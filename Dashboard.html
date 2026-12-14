@@ -1627,11 +1627,11 @@
     <section class="page-section" id="ai-builder">
       <div class="welcome">
         <h2>Build with AI ✨</h2>
-        <p>Describe the business app you want. ShopPilot will prepare a plan for you to review before any changes are made.</p>
+        <p>Describe your business and get a free, template-based app plan to review. No paid AI service is required.</p>
       </div>
       <div class="panel">
         <h3>Describe your app</h3>
-        <p class="panel-description">Be specific about the pages, tools and processes your business needs. This first stage creates a proposal only; it does not change your shop or data.</p>
+        <p class="panel-description">ShopPilot uses built-in business templates to suggest pages, tools, data fields and workflows. This creates a proposal only; it does not change your shop or data.</p>
         <label for="spAiBuilderPrompt">What should your app do?</label>
         <textarea id="spAiBuilderPrompt" maxlength="5000" rows="7" placeholder="Example: Build a supermarket management app with barcode scanning, supplier management, stock control, employee management, expenses and profit reports." style="display:block;width:100%;margin-top:8px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);font:inherit;resize:vertical;line-height:1.55;"></textarea>
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px;">
@@ -3866,38 +3866,153 @@ function renderShopPilotAppPlan(plan) {
   document.getElementById("spAiBuilderResult").hidden = false;
 }
 
-async function generateShopPilotAppPlan() {
+function buildShopPilotTemplatePlan(promptText) {
+  const text = String(promptText || "").toLowerCase();
+  const has = (...terms) => terms.some(term => text.includes(term));
+  const unique = items => [...new Set(items)];
+
+  const common = {
+    modules: ["Dashboard", "Products & Inventory", "Sales & Checkout", "Expenses", "Reports", "Employee Access"],
+    pages: ["Overview", "Products", "Record Sale", "Expenses", "Reports", "Team & Permissions", "Settings"],
+    dataEntities: [
+      { name: "Products", fields: ["Product ID", "Name", "SKU", "Category", "Cost Price", "Selling Price", "Quantity", "Reorder Level"] },
+      { name: "Sales", fields: ["Sale ID", "Date", "Items", "Subtotal", "Discount", "Total", "Payment Method", "Recorded By"] },
+      { name: "Sale Items", fields: ["Sale ID", "Product ID", "Quantity", "Unit Price", "Line Total"] },
+      { name: "Expenses", fields: ["Expense ID", "Date", "Category", "Description", "Amount", "Recorded By"] },
+      { name: "Employees", fields: ["Employee ID", "Name", "Role", "Status", "Permissions"] }
+    ],
+    workflows: ["Record a sale and update stock quantities.", "Record business expenses.", "Flag products at or below their reorder level.", "Summarise revenue, expenses and estimated profit.", "Restrict employee actions according to assigned permissions."]
+  };
+
+  let appName = "Business Management App";
+  let summary = "A practical business workspace based on your description, using ShopPilot's built-in planning templates.";
+  let modules = [...common.modules];
+  let pages = [...common.pages];
+  let dataEntities = [...common.dataEntities];
+  let workflows = [...common.workflows];
+  const questions = [];
+
+  if (has("supermarket", "grocery", "groceries", "mini mart", "minimart", "grocery store")) {
+    appName = "Supermarket Management App";
+    summary = "A supermarket workspace covering checkout, stock control, suppliers, staff and financial reporting.";
+    modules.push("Barcode Scanning", "Supplier Management", "Purchase Orders", "Goods Receiving", "Stock Adjustments");
+    pages.push("Barcode Scanner", "Suppliers", "Purchase Orders", "Goods Receiving", "Stock Movement");
+    dataEntities.push(
+      { name: "Suppliers", fields: ["Supplier ID", "Business Name", "Contact Person", "Phone", "Email", "Address"] },
+      { name: "Purchase Orders", fields: ["Order ID", "Supplier ID", "Order Date", "Expected Date", "Status", "Total"] },
+      { name: "Purchase Order Items", fields: ["Order ID", "Product ID", "Quantity Ordered", "Unit Cost", "Quantity Received"] },
+      { name: "Stock Movements", fields: ["Movement ID", "Product ID", "Movement Type", "Quantity", "Date", "Reason", "Recorded By"] }
+    );
+    workflows.push("Scan a product barcode to find or add its catalogue record.", "Create supplier purchase orders and record received quantities.", "Track stock adjustments with a reason and activity record.");
+    questions.push("Should supplier balances and payments be tracked?", "Do you need multiple branches or one supermarket location?", "Should barcode scanning use the device camera or a connected scanner?");
+  } else if (has("restaurant", "cafe", "café", "food truck", "takeaway", "take-out")) {
+    appName = "Restaurant Management App";
+    summary = "A restaurant workspace for menu items, orders, ingredients, staff and daily performance.";
+    modules.push("Menu Management", "Order Management", "Ingredient Stock", "Table Management", "Supplier Management");
+    pages.push("Menu", "Orders", "Tables", "Ingredients", "Suppliers");
+    dataEntities.push(
+      { name: "Menu Items", fields: ["Item ID", "Name", "Category", "Price", "Availability"] },
+      { name: "Orders", fields: ["Order ID", "Table or Channel", "Items", "Status", "Total", "Date"] },
+      { name: "Ingredients", fields: ["Ingredient ID", "Name", "Unit", "Quantity", "Reorder Level"] },
+      { name: "Suppliers", fields: ["Supplier ID", "Name", "Phone", "Email"] }
+    );
+    workflows.push("Create an order and track its preparation status.", "Deduct ingredient quantities when orders are completed.", "Track low ingredient stock and supplier details.");
+    questions.push("Will the restaurant use table service, takeaway, delivery, or a combination?", "Do you need kitchen order tickets?");
+  } else if (has("salon", "barbershop", "barber shop", "spa")) {
+    appName = "Salon & Appointment Management App";
+    summary = "A service-business workspace for appointments, customers, staff, payments and product stock.";
+    modules.push("Appointments", "Customer Records", "Services & Pricing", "Staff Scheduling");
+    pages.push("Appointments", "Customers", "Services", "Staff Schedule");
+    dataEntities.push(
+      { name: "Customers", fields: ["Customer ID", "Name", "Phone", "Notes"] },
+      { name: "Appointments", fields: ["Appointment ID", "Customer ID", "Service ID", "Staff ID", "Date", "Status"] },
+      { name: "Services", fields: ["Service ID", "Name", "Duration", "Price"] }
+    );
+    workflows.push("Book appointments and assign staff.", "Record completed services and payments.", "View daily appointment schedules.");
+    questions.push("Should customers book appointments themselves, or should staff create bookings?");
+  } else if (has("pharmacy", "chemist", "drugstore")) {
+    appName = "Pharmacy Inventory Management App";
+    summary = "An inventory and sales planning template for a pharmacy, with batch and expiry tracking included as proposed requirements.";
+    modules.push("Batch Tracking", "Expiry Monitoring", "Supplier Management", "Purchase Orders");
+    pages.push("Batches & Expiry", "Suppliers", "Purchase Orders");
+    dataEntities.push(
+      { name: "Suppliers", fields: ["Supplier ID", "Name", "Phone", "Email"] },
+      { name: "Product Batches", fields: ["Batch ID", "Product ID", "Batch Number", "Expiry Date", "Quantity"] }
+    );
+    workflows.push("Track batch quantities and expiry dates.", "Flag products approaching their recorded expiry date.", "Record supplier orders and received stock.");
+    questions.push("Which local rules and professional requirements must the pharmacy workflow follow?");
+  } else if (has("retail", "shop", "store", "boutique", "hardware")) {
+    appName = "Retail Shop Management App";
+    summary = "A retail workspace for product catalogue, sales, stock, expenses and reporting.";
+    modules.push("Barcode Scanning", "Supplier Management", "Purchase Tracking", "Stock Adjustments");
+    pages.push("Barcode Scanner", "Suppliers", "Purchases", "Stock Movement");
+    dataEntities.push(
+      { name: "Suppliers", fields: ["Supplier ID", "Name", "Phone", "Email"] },
+      { name: "Purchases", fields: ["Purchase ID", "Supplier ID", "Date", "Items", "Total", "Status"] }
+    );
+    workflows.push("Find products by name, SKU or barcode.", "Record stock received from suppliers.", "Review low-stock items and purchase needs.");
+    questions.push("Do you need supplier balances or purchase orders?");
+  } else {
+    questions.push("What type of business will use this app?", "Which tasks should employees be allowed to perform?", "Do you need appointments, stock tracking, customer records, or all three?");
+  }
+
+  if (has("barcode", "scan", "scanner")) {
+    modules.push("Barcode Scanning");
+    if (!pages.includes("Barcode Scanner")) pages.push("Barcode Scanner");
+    workflows.push("Use a barcode to look up a product before recording a transaction.");
+  }
+  if (has("supplier", "vendor")) {
+    modules.push("Supplier Management");
+    if (!pages.includes("Suppliers")) pages.push("Suppliers");
+    if (!dataEntities.some(entity => entity.name === "Suppliers")) {
+      dataEntities.push({ name: "Suppliers", fields: ["Supplier ID", "Name", "Contact", "Phone", "Email"] });
+    }
+  }
+  if (has("credit", "customer debt", "pay later")) {
+    modules.push("Credit Accounts");
+    pages.push("Credit Accounts");
+    dataEntities.push({ name: "Credit Accounts", fields: ["Account ID", "Customer", "Amount Due", "Amount Paid", "Balance", "Status"] });
+    workflows.push("Record credit transactions and payments with a running balance.");
+  }
+  if (has("multiple branch", "branches", "locations")) {
+    modules.push("Multi-Branch Management");
+    pages.push("Branches");
+    dataEntities.push({ name: "Branches", fields: ["Branch ID", "Name", "Address", "Status"] });
+    questions.push("Should stock and staff be managed separately at each branch?");
+  }
+
+  return {
+    appName,
+    summary,
+    modules: unique(modules),
+    pages: unique(pages),
+    dataEntities,
+    workflows: unique(workflows),
+    questions: unique(questions)
+  };
+}
+
+function generateShopPilotAppPlan() {
   const prompt = document.getElementById("spAiBuilderPrompt");
   const button = document.getElementById("spAiBuilderGenerate");
   const result = document.getElementById("spAiBuilderResult");
-  const message = document.getElementById("spAiBuilderMessage");
   const value = prompt ? prompt.value.trim() : "";
 
   if (!value || value.length > 5000) {
     setMsg("spAiBuilderMessage", "Describe your app in 1–5000 characters.", true);
     return;
   }
-  if (!navigator.onLine) {
-    setMsg("spAiBuilderMessage", "Connect to the internet to generate an app plan.", true);
-    return;
-  }
 
   button.disabled = true;
   result.hidden = true;
-  setMsg("spAiBuilderMessage", "Preparing your app plan...");
-  setShopPilotRequestLoading(true);
-
+  setMsg("spAiBuilderMessage", "Building your plan from ShopPilot's free templates...");
   try {
-    const response = await spSend("/ai/builder/plan", { prompt: value }, spRequestId());
-    if (!response || response.success !== true || !response.plan || typeof response.plan !== "object") {
-      throw new Error("The AI returned an incomplete plan. Please try again.");
-    }
-    renderShopPilotAppPlan(response.plan);
-    setMsg("spAiBuilderMessage", "Your plan is ready. Review it below; nothing has been changed.");
+    const plan = buildShopPilotTemplatePlan(value);
+    renderShopPilotAppPlan(plan);
+    setMsg("spAiBuilderMessage", "Your template-based plan is ready. Review it below; nothing has been changed.");
   } catch (error) {
-    setMsg("spAiBuilderMessage", error.message || "Could not generate the app plan.", true);
+    setMsg("spAiBuilderMessage", error.message || "Could not prepare the app plan.", true);
   } finally {
-    setShopPilotRequestLoading(false);
     button.disabled = false;
   }
 }
