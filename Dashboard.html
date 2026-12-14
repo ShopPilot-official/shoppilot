@@ -911,7 +911,6 @@
 
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
-        <div class="nav-item" data-page="customize" onclick="showPage('customize', this)"><span class="nav-icon">🎨</span> Customize App</div>
         <div class="nav-item" data-page="ai-builder" onclick="showPage('ai-builder', this)"><span class="nav-icon">✨</span> Build with AI</div>
     </div>
   </aside>
@@ -1700,27 +1699,6 @@
       </div>
     </section>
 
-    <!-- CUSTOMIZATION STUDIO -->
-    <section class="page-section" id="customize">
-      <div class="welcome"><h2>Customization Studio 🎨</h2><p>Personalize your ShopPilot workspace. Changes apply only to this shop.</p></div>
-      <div class="panel"><h3>Appearance</h3><p class="panel-description">Choose a theme and accent colour for your workspace.</p>
-        <div class="form-grid">
-          <div><label for="spCustomTheme">Workspace theme</label><select id="spCustomTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
-          <div><label for="spCustomAccent">Accent colour</label><select id="spCustomAccent"><option value="blue">Ocean blue</option><option value="green">Emerald</option><option value="purple">Violet</option><option value="orange">Amber</option></select></div>
-          <label><input type="checkbox" id="spCustomCompact"> Compact workspace spacing</label>
-        </div>
-      </div>
-      <div class="panel"><h3>Dashboard layout</h3><p class="panel-description">Choose which summary cards appear. Hiding a card never deletes business records.</p>
-        <div class="form-grid" id="spCustomWidgets">
-          <label><input type="checkbox" data-sp-widget="revenue"> Total revenue</label><label><input type="checkbox" data-sp-widget="grossProfit"> Gross profit</label>
-          <label><input type="checkbox" data-sp-widget="expenses"> Expenses</label><label><input type="checkbox" data-sp-widget="products"> Product count</label>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;"><button type="button" class="secondary-btn" onclick="previewShopCustomization()">Preview changes</button><button type="button" class="primary-btn" id="saveCustomizationBtn" onclick="saveShopCustomization()">Save workspace</button><button type="button" class="secondary-btn" onclick="resetShopCustomization()">Reset defaults</button></div>
-        <p id="customizationMessage" class="status-msg" aria-live="polite"></p>
-      </div>
-      <div class="panel"><h3>Coming next</h3><p class="panel-description">Custom fields, custom modules, workflow automation and form builder are planned for later stages. Core sales, inventory and financial calculations will remain protected.</p></div>
-    </section>
-
     <!-- AI APP STUDIO -->
     <section class="page-section" id="ai-builder">
       <div class="sp-ai-builder-hero">
@@ -1827,6 +1805,23 @@
           <div><label for="businessEmail">Email Address</label><input type="email" id="businessEmail" placeholder="Email address"></div>
         </div>
       </div>
+
+      <div class="panel"><h3>Workspace appearance 🎨</h3><p class="panel-description">Personalize how ShopPilot looks and which summary cards appear in your dashboard. These preferences affect this shop only.</p><p class="panel-description">Choose a theme and accent colour for your workspace.</p>
+        <div class="form-grid">
+          <div><label for="spCustomTheme">Workspace theme</label><select id="spCustomTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+          <div><label for="spCustomAccent">Accent colour</label><select id="spCustomAccent"><option value="blue">Ocean blue</option><option value="green">Emerald</option><option value="purple">Violet</option><option value="orange">Amber</option></select></div>
+          <label><input type="checkbox" id="spCustomCompact"> Compact workspace spacing</label>
+        </div>
+      </div>
+      <div class="panel"><h3>Dashboard layout</h3><p class="panel-description">Choose which summary cards appear. Hiding a card never deletes business records.</p>
+        <div class="form-grid" id="spCustomWidgets">
+          <label><input type="checkbox" data-sp-widget="revenue"> Total revenue</label><label><input type="checkbox" data-sp-widget="grossProfit"> Gross profit</label>
+          <label><input type="checkbox" data-sp-widget="expenses"> Expenses</label><label><input type="checkbox" data-sp-widget="products"> Product count</label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;"><button type="button" class="secondary-btn" onclick="previewShopCustomization()">Preview changes</button><button type="button" class="primary-btn" id="saveCustomizationBtn" onclick="saveShopCustomization()">Save workspace</button><button type="button" class="secondary-btn" onclick="resetShopCustomization()">Reset defaults</button></div>
+        <p id="customizationMessage" class="status-msg" aria-live="polite"></p>
+      </div>
+
 
       <div class="panel">
         <button type="button" class="primary-btn" id="saveSettingsBtn" onclick="saveSettings()">Save Configuration</button>
@@ -2540,7 +2535,6 @@ function showPage(page, element) {
     audit: "Audit & Finance",
     team: "Team Access",
     settings: "Settings",
-    customize: "Customization Studio",
     "ai-builder": "Build with AI"
   };
 
@@ -2562,8 +2556,7 @@ function showPage(page, element) {
   if (page === "credits") loadCreditAccounts();
   if (page === "audit") { loadFinanceSummary(); loadAuditTrail(); loadEmployeePerformance(); }
   if (page === "accounts") loadAccounts();
-  if (page === "settings") loadSettings();
-  if (page === "customize") loadShopCustomization();
+  if (page === "settings") { loadSettings(); loadShopCustomization(); }
   if (page === "ai-builder") initShopPilotAiBuilder();
 }
 
