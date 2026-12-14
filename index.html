@@ -404,6 +404,10 @@
             <select id="spSignupBusinessType" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;">
               <option value="">Choose a business type</option><option value="supermarket">Supermarket / Grocery</option><option value="retail shop">Retail shop</option><option value="restaurant">Restaurant / Café</option><option value="salon">Salon / Barbershop</option><option value="pharmacy">Pharmacy</option><option value="other business">Other business</option>
             </select>
+            <div id="spSignupOtherWrap" style="display:none;margin-top:14px;">
+              <label for="spSignupOtherType">Specify your business type</label>
+              <input id="spSignupOtherType" type="text" maxlength="80" placeholder="e.g. Hardware store, bakery, car wash" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;">
+            </div>
             <fieldset style="border:1px solid #263750;border-radius:12px;padding:14px;margin-top:16px;">
               <legend style="padding:0 7px;color:#dce8f8;font-size:13px;">Choose the tools you need</legend>
               <div class="sp-signup-options">
@@ -564,9 +568,25 @@
       document.getElementById("authMessage").textContent = "";
     }
 
+    document.getElementById("spSignupBusinessType").addEventListener("change", function() {
+      const otherWrap = document.getElementById("spSignupOtherWrap");
+      const otherInput = document.getElementById("spSignupOtherType");
+      const isOther = this.value === "other business";
+      otherWrap.style.display = isOther ? "block" : "none";
+      otherInput.required = isOther;
+      if (!isOther) otherInput.value = "";
+    });
+
     function continueShopPilotSignup() {
-      const businessType = document.getElementById("spSignupBusinessType").value;
-      if (!businessType) { setAuthMessage("Choose your business type to continue."); return; }
+      const selectedType = document.getElementById("spSignupBusinessType").value;
+      const otherType = document.getElementById("spSignupOtherType").value.trim();
+      if (!selectedType) { setAuthMessage("Choose your business type to continue."); return; }
+      if (selectedType === "other business" && !otherType) {
+        setAuthMessage("Please specify your business type.");
+        document.getElementById("spSignupOtherType").focus();
+        return;
+      }
+      const businessType = selectedType === "other business" ? otherType : selectedType;
       const selected = [...document.querySelectorAll("#spSignupSetup .sp-signup-options input:checked")].map(input => input.value);
       if (!selected.length) { setAuthMessage("Choose at least one tool for your workspace."); return; }
       const extra = document.getElementById("spSignupExtra").value.trim();
