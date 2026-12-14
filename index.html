@@ -573,17 +573,24 @@
       const otherWrap = document.getElementById("spSignupOtherWrap");
       const otherInput = document.getElementById("spSignupOtherType");
       if (!businessTypeSelect || !otherWrap || !otherInput) return;
+
       const isOther = businessTypeSelect.value === "other business";
+      otherWrap.hidden = !isOther;
       otherWrap.style.display = isOther ? "block" : "none";
       otherInput.required = isOther;
       otherInput.disabled = !isOther;
       otherInput.setAttribute("aria-hidden", String(!isOther));
+      otherInput.placeholder = "Name your business type (e.g. hardware store)";
+
       if (isOther) {
-        otherInput.placeholder = "Enter your business type (e.g. hardware store)";
+        otherInput.focus();
       } else {
         otherInput.value = "";
       }
     }
+
+    // Also listen directly for selection changes so the field appears reliably.
+    document.getElementById("spSignupBusinessType")?.addEventListener("change", toggleShopPilotOtherBusiness);
 
     // Keep the conditional field in sync whenever the signup form is shown.
     toggleShopPilotOtherBusiness();
