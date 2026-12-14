@@ -749,6 +749,23 @@
     @media(max-width:760px){.sp-ai-builder-hero{padding:24px;min-height:unset}.sp-ai-hero-art{flex-basis:130px;transform:scale(.8);margin-right:-18px}.sp-ai-hero-points{gap:9px}.sp-ai-builder-input-panel,.sp-ai-result-panel{padding:17px}.sp-ai-plan-grid{grid-template-columns:1fr}}
     @media(max-width:520px){.sp-ai-hero-art{display:none}.sp-ai-builder-hero{padding:22px}.sp-ai-section-heading,.sp-ai-result-heading{flex-direction:column}.sp-ai-plan-status{white-space:normal}.sp-ai-generate-btn{width:100%}.sp-ai-hint{display:none}}
 
+
+    /* Prominent clarification and decision centre */
+    .sp-ai-decision-center{margin:20px 0 22px;padding:22px;border:1px solid rgba(56,189,248,.35);border-radius:16px;background:linear-gradient(135deg,rgba(56,189,248,.09),var(--panel) 65%)}
+    .sp-ai-decision-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
+    .sp-ai-decision-heading h3{margin:7px 0 5px;font-size:19px;letter-spacing:-.02em}
+    .sp-ai-decision-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+    .sp-ai-decision-count{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(56,189,248,.3);border-radius:20px;color:var(--cyan);font-size:9px;font-weight:800;letter-spacing:.1em}
+    .sp-ai-question-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .sp-ai-question-row{display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);font-size:12px;font-weight:650}
+    .sp-ai-question-row span{line-height:1.5}
+    .sp-ai-question-row input{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:inherit;font-weight:400;outline:none}
+    .sp-ai-question-row input:focus,.sp-ai-change-box textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+    .sp-ai-decision-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+    .sp-ai-decision-footer>span{max-width:420px;color:var(--muted);font-size:10px;line-height:1.5}
+    .sp-ai-decision-footer .primary-btn{margin:0}
+    @media(max-width:650px){.sp-ai-question-list{grid-template-columns:1fr}.sp-ai-decision-center{padding:16px}.sp-ai-decision-heading{flex-direction:column}.sp-ai-decision-footer>*{width:100%}.sp-ai-decision-footer .primary-btn{width:100%}}
+
     /* Interactive App Studio editor */
     .sp-ai-editor-panel{margin-top:20px;padding:20px;border:1px solid var(--border);border-radius:15px;background:var(--input)}
     .sp-ai-editor-heading,.sp-ai-entity-top,.sp-ai-version-actions,.sp-ai-answer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1709,16 +1726,23 @@
           <div><span class="sp-ai-step">STEP 02 · YOUR BLUEPRINT</span><h3 id="spAiBuilderAppName">Your proposed app</h3><p class="panel-description" id="spAiBuilderSummary"></p></div>
           <span class="sp-ai-plan-status"><span></span> PLAN ONLY · NOT APPLIED</span>
         </div>
+        <div class="sp-ai-questions-card sp-ai-decision-center" id="spAiBuilderQuestionsWrap" hidden>
+          <div class="sp-ai-decision-heading">
+            <div><span class="sp-ai-step">YOUR INPUT NEEDED</span><h3>Let’s shape this app around your business</h3><p>Answer these questions so the proposed workspace matches how you actually operate.</p></div>
+            <span class="sp-ai-decision-count">DECISIONS</span>
+          </div>
+          <div id="spAiBuilderQuestions" class="sp-ai-question-list"></div>
+          <div class="sp-ai-decision-footer"><span>Your answers update the proposal only. Nothing changes in your live workspace.</span><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers &amp; update plan <span>→</span></button></div>
+        </div>
         <div class="sp-ai-plan-grid">
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▦</span><h3>Modules</h3></div><ul id="spAiBuilderModules"></ul></div>
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▤</span><h3>Pages</h3></div><ul id="spAiBuilderPages"></ul></div>
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">◈</span><h3>Data structure</h3></div><div id="spAiBuilderEntities"></div></div>
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">⤳</span><h3>Workflows</h3></div><ul id="spAiBuilderWorkflows"></ul></div>
         </div>
-        <div class="sp-ai-questions-card" id="spAiBuilderQuestionsWrap" hidden><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">?</span><h3>Let's clarify a few things</h3></div><div id="spAiBuilderQuestions"></div></div>
+
         <div class="sp-ai-editor-panel">
           <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">CUSTOMISE YOUR BLUEPRINT</span><h3>Make it yours</h3><p class="panel-description">Answer questions, add requirements and edit any item before applying.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">All changes saved in this draft</span></div>
-          <div class="sp-ai-answer-actions"><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers to plan</button></div>
           <div class="sp-ai-change-box"><label for="spAiBuilderChangeInput">Add a change or new requirement</label><textarea id="spAiBuilderChangeInput" rows="3" maxlength="1000" placeholder="Example: Add customer loyalty points and let managers approve discounts."></textarea><button type="button" class="primary-btn" onclick="spAiAddChange()">+ Add this change</button></div>
           <div class="sp-ai-version-actions"><button type="button" class="secondary-btn" onclick="spAiSaveDraft()">Save draft</button><button type="button" class="secondary-btn" onclick="spAiRestoreOriginal()">Restore original plan</button><span>Plan editing only · Live workspace unchanged</span></div>
         </div>
