@@ -748,6 +748,26 @@
     .sp-ai-questions-card{margin-top:15px;padding:18px;border:1px solid rgba(56,189,248,.2);border-radius:14px;background:rgba(56,189,248,.045)}.sp-ai-result-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:10px}.sp-ai-result-footer span:first-child{color:#38bdf8;font-weight:700}
     @media(max-width:760px){.sp-ai-builder-hero{padding:24px;min-height:unset}.sp-ai-hero-art{flex-basis:130px;transform:scale(.8);margin-right:-18px}.sp-ai-hero-points{gap:9px}.sp-ai-builder-input-panel,.sp-ai-result-panel{padding:17px}.sp-ai-plan-grid{grid-template-columns:1fr}}
     @media(max-width:520px){.sp-ai-hero-art{display:none}.sp-ai-builder-hero{padding:22px}.sp-ai-section-heading,.sp-ai-result-heading{flex-direction:column}.sp-ai-plan-status{white-space:normal}.sp-ai-generate-btn{width:100%}.sp-ai-hint{display:none}}
+
+    /* Interactive App Studio editor */
+    .sp-ai-editor-panel{margin-top:20px;padding:20px;border:1px solid var(--border);border-radius:15px;background:var(--input)}
+    .sp-ai-editor-heading,.sp-ai-entity-top,.sp-ai-version-actions,.sp-ai-answer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .sp-ai-editor-heading h3{font-size:18px;margin:7px 0}.sp-ai-edit-status{font-size:11px;color:var(--green);font-weight:700}
+    .sp-ai-question-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);color:var(--text);font-size:12px}
+    .sp-ai-question-row input,.sp-ai-edit-row input,.sp-ai-add-row input,.sp-ai-entity-top input{min-width:0}
+    .sp-ai-change-box{margin-top:18px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+    .sp-ai-change-box label{display:block;margin-bottom:8px;font-size:12px;font-weight:700}
+    .sp-ai-change-box textarea{display:block;width:100%;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:inherit;resize:vertical}
+    .sp-ai-edit-row,.sp-ai-add-row{display:flex;gap:8px;align-items:center;margin:8px 0}
+    .sp-ai-edit-row input,.sp-ai-add-row input{flex:1}
+    .sp-ai-remove-btn,.sp-ai-add-btn{flex:0 0 auto;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--panel);color:var(--text);font-size:11px;font-weight:700;cursor:pointer}
+    .sp-ai-remove-btn{color:var(--red)}.sp-ai-add-btn{color:var(--cyan)}
+    .sp-ai-entity-edit{padding:12px 0}.sp-ai-entity-top input{flex:1;font-weight:700}
+    .sp-ai-field-list{margin-top:7px;padding-left:12px;border-left:2px solid var(--border)}
+    .sp-ai-version-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+    .sp-ai-version-actions span{color:var(--muted);font-size:10px}
+    @media(max-width:600px){.sp-ai-question-row{grid-template-columns:1fr}.sp-ai-editor-panel{padding:14px}.sp-ai-version-actions>*{width:100%;text-align:center}}
+
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1696,6 +1716,12 @@
           <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">⤳</span><h3>Workflows</h3></div><ul id="spAiBuilderWorkflows"></ul></div>
         </div>
         <div class="sp-ai-questions-card" id="spAiBuilderQuestionsWrap" hidden><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">?</span><h3>Let's clarify a few things</h3></div><ul id="spAiBuilderQuestions"></ul></div>
+        <div class="sp-ai-editor-panel">
+          <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">CUSTOMISE YOUR BLUEPRINT</span><h3>Make it yours</h3><p class="panel-description">Answer questions, add requirements and edit any item before applying.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">All changes saved in this draft</span></div>
+          <div class="sp-ai-answer-actions"><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers to plan</button></div>
+          <div class="sp-ai-change-box"><label for="spAiBuilderChangeInput">Add a change or new requirement</label><textarea id="spAiBuilderChangeInput" rows="3" maxlength="1000" placeholder="Example: Add customer loyalty points and let managers approve discounts."></textarea><button type="button" class="primary-btn" onclick="spAiAddChange()">+ Add this change</button></div>
+          <div class="sp-ai-version-actions"><button type="button" class="secondary-btn" onclick="spAiSaveDraft()">Save draft</button><button type="button" class="secondary-btn" onclick="spAiRestoreOriginal()">Restore original plan</button><span>Plan editing only · Live workspace unchanged</span></div>
+        </div>
         <div class="sp-ai-result-footer"><span>✦ Your blueprint is ready for review.</span><span>Applying custom app changes will be a separate future step.</span></div>
       </div>
     </section>
@@ -3864,61 +3890,142 @@ function initShopPilotAiBuilder() {
   }
 }
 
-function renderShopPilotAppPlan(plan) {
-  const list = (id, values) => {
-    const target = document.getElementById(id);
-    if (!target) return;
-    const items = Array.isArray(values) ? values.filter(v => typeof v === "string").slice(0, 30) : [];
-    target.replaceChildren();
-    if (!items.length) {
-      const li = document.createElement("li");
-      li.textContent = "No items proposed.";
-      target.appendChild(li);
-      return;
-    }
-    items.forEach(value => {
-      const li = document.createElement("li");
-      li.textContent = value;
-      target.appendChild(li);
-    });
-  };
+let spAiCurrentPlan = null;
+let spAiOriginalPlan = null;
+let spAiAnswers = {};
 
-  document.getElementById("spAiBuilderAppName").textContent =
-    typeof plan.appName === "string" ? plan.appName.slice(0, 100) : "Your proposed app";
-  document.getElementById("spAiBuilderSummary").textContent =
-    typeof plan.summary === "string" ? plan.summary.slice(0, 1000) : "";
-
-  list("spAiBuilderModules", plan.modules);
-  list("spAiBuilderPages", plan.pages);
-  list("spAiBuilderWorkflows", plan.workflows);
-  list("spAiBuilderQuestions", plan.questions);
-
-  const entities = document.getElementById("spAiBuilderEntities");
-  entities.replaceChildren();
-  const records = Array.isArray(plan.dataEntities) ? plan.dataEntities.slice(0, 20) : [];
-  if (!records.length) {
-    entities.textContent = "No data entities proposed.";
-  } else {
-    records.forEach(entity => {
-      if (!entity || typeof entity.name !== "string") return;
-      const card = document.createElement("div");
-      card.className = "sp-ai-entity";
-      const heading = document.createElement("strong");
-      heading.textContent = entity.name.slice(0, 100);
-      const fields = document.createElement("p");
-      fields.textContent = Array.isArray(entity.fields)
-        ? entity.fields.filter(field => typeof field === "string").slice(0, 30).join(" · ")
-        : "";
-      card.append(heading, fields);
-      entities.appendChild(card);
-    });
+function spAiClone(value) { return JSON.parse(JSON.stringify(value)); }
+function spAiSaveDraft() {
+  if (!spAiCurrentPlan) return;
+  try {
+    const uid = firebase?.auth?.().currentUser?.uid || "guest";
+    localStorage.setItem("spAiBuilderDraft:" + uid, JSON.stringify({plan:spAiCurrentPlan, original:spAiOriginalPlan, answers:spAiAnswers}));
+    setMsg("spAiBuilderMessage", "Draft saved on this device. Your live ShopPilot workspace has not changed.");
+  } catch (error) {
+    setMsg("spAiBuilderMessage", "Could not save this draft in this browser.", true);
   }
-
-  const questionsWrap = document.getElementById("spAiBuilderQuestionsWrap");
-  questionsWrap.hidden = !Array.isArray(plan.questions) || !plan.questions.some(q => typeof q === "string");
+}
+function spAiMakeButton(label, className, onClick) {
+  const button = document.createElement("button");
+  button.type = "button"; button.className = className || "secondary-btn";
+  button.textContent = label; button.addEventListener("click", onClick);
+  return button;
+}
+function spAiRenderEditableList(targetId, key, values) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  target.replaceChildren();
+  (Array.isArray(values) ? values : []).forEach((value, index) => {
+    const row = document.createElement("div"); row.className = "sp-ai-edit-row";
+    const input = document.createElement("input"); input.type = "text"; input.value = String(value || "");
+    input.setAttribute("aria-label", "Edit " + key.slice(0, -1));
+    input.addEventListener("change", () => { spAiCurrentPlan[key][index] = input.value.trim(); spAiSaveIndicator(); });
+    row.append(input, spAiMakeButton("Remove", "sp-ai-remove-btn", () => { spAiCurrentPlan[key].splice(index, 1); renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator(); }));
+    target.appendChild(row);
+  });
+  const add = document.createElement("div"); add.className = "sp-ai-add-row";
+  const input = document.createElement("input"); input.type = "text"; input.placeholder = "Add a " + (key === "dataEntities" ? "data entity" : key.slice(0, -1));
+  const button = spAiMakeButton("+ Add", "sp-ai-add-btn", () => {
+    const value = input.value.trim(); if (!value) { input.focus(); return; }
+    if (key === "dataEntities") spAiCurrentPlan[key].push({name:value,fields:[]}); else spAiCurrentPlan[key].push(value);
+    renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator();
+  });
+  add.append(input, button); target.appendChild(add);
+}
+function spAiRenderQuestions(plan) {
+  const wrap = document.getElementById("spAiBuilderQuestionsWrap");
+  const target = document.getElementById("spAiBuilderQuestions");
+  if (!wrap || !target) return;
+  target.replaceChildren();
+  const questions = Array.isArray(plan.questions) ? plan.questions : [];
+  wrap.hidden = !questions.length;
+  questions.forEach((question, index) => {
+    const row = document.createElement("label"); row.className = "sp-ai-question-row";
+    const title = document.createElement("span"); title.textContent = question;
+    const input = document.createElement("input"); input.type = "text";
+    input.placeholder = "Type your answer...";
+    input.value = spAiAnswers[question] || "";
+    input.addEventListener("input", () => { spAiAnswers[question] = input.value; spAiSaveIndicator(); });
+    row.append(title, input); target.appendChild(row);
+  });
+}
+function spAiSaveIndicator() {
+  const status = document.getElementById("spAiBuilderEditStatus");
+  if (status) status.textContent = "Unsaved edits";
+}
+function spAiRenderEntities() {
+  const target = document.getElementById("spAiBuilderEntities");
+  if (!target) return;
+  target.replaceChildren();
+  (spAiCurrentPlan.dataEntities || []).forEach((entity, index) => {
+    const card = document.createElement("div"); card.className = "sp-ai-entity sp-ai-entity-edit";
+    const top = document.createElement("div"); top.className = "sp-ai-entity-top";
+    const name = document.createElement("input"); name.type = "text"; name.value = entity.name || ""; name.setAttribute("aria-label", "Entity name");
+    name.addEventListener("change", () => { entity.name = name.value.trim(); spAiSaveIndicator(); });
+    const remove = spAiMakeButton("Remove", "sp-ai-remove-btn", () => { spAiCurrentPlan.dataEntities.splice(index,1); renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator(); });
+    top.append(name, remove);
+    const fields = document.createElement("div"); fields.className = "sp-ai-field-list";
+    (Array.isArray(entity.fields) ? entity.fields : []).forEach((field, fieldIndex) => {
+      const fieldRow = document.createElement("div"); fieldRow.className = "sp-ai-edit-row";
+      const fieldInput = document.createElement("input"); fieldInput.type = "text"; fieldInput.value = field;
+      fieldInput.setAttribute("aria-label", "Edit field");
+      fieldInput.addEventListener("change", () => { entity.fields[fieldIndex] = fieldInput.value.trim(); spAiSaveIndicator(); });
+      fieldRow.append(fieldInput, spAiMakeButton("×", "sp-ai-remove-btn", () => { entity.fields.splice(fieldIndex,1); renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator(); }));
+      fields.appendChild(fieldRow);
+    });
+    const addField = document.createElement("div"); addField.className = "sp-ai-add-row";
+    const fieldInput = document.createElement("input"); fieldInput.placeholder = "Add data field...";
+    addField.append(fieldInput, spAiMakeButton("+ Field", "sp-ai-add-btn", () => {
+      const value = fieldInput.value.trim(); if (!value) { fieldInput.focus(); return; }
+      entity.fields = entity.fields || []; entity.fields.push(value); renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator();
+    }));
+    card.append(top, fields, addField); target.appendChild(card);
+  });
+  const addEntity = document.createElement("div"); addEntity.className = "sp-ai-add-row";
+  const input = document.createElement("input"); input.placeholder = "New data entity...";
+  addEntity.append(input, spAiMakeButton("+ Add entity", "sp-ai-add-btn", () => {
+    const value = input.value.trim(); if (!value) { input.focus(); return; }
+    spAiCurrentPlan.dataEntities.push({name:value,fields:[]}); renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator();
+  }));
+  target.appendChild(addEntity);
+}
+function spAiApplyAnswers() {
+  if (!spAiCurrentPlan) return;
+  const answered = Object.entries(spAiAnswers).filter(([,value]) => String(value).trim());
+  const existing = (spAiCurrentPlan.workflows || []).filter(item => !item.startsWith("Preference — "));
+  spAiCurrentPlan.workflows = [...existing, ...answered.map(([question,answer]) => "Preference — " + question + " Answer: " + answer)];
+  renderShopPilotAppPlan(spAiCurrentPlan);
+  setMsg("spAiBuilderMessage", "Answers added to your plan. Review the updated workflows below.");
+  spAiSaveDraft();
+}
+function spAiAddChange() {
+  const input = document.getElementById("spAiBuilderChangeInput");
+  const value = input?.value.trim();
+  if (!value || !spAiCurrentPlan) { input?.focus(); return; }
+  spAiCurrentPlan.workflows = spAiCurrentPlan.workflows || [];
+  spAiCurrentPlan.workflows.push("Custom requirement — " + value);
+  if (/customer|client/i.test(value) && !spAiCurrentPlan.dataEntities.some(item => item.name === "Customers")) spAiCurrentPlan.dataEntities.push({name:"Customers",fields:["Customer ID","Name","Contact details","Notes"]});
+  if (/supplier|vendor/i.test(value) && !spAiCurrentPlan.dataEntities.some(item => item.name === "Suppliers")) spAiCurrentPlan.dataEntities.push({name:"Suppliers",fields:["Supplier ID","Name","Contact details"]});
+  if (/appointment|booking|schedule/i.test(value) && !spAiCurrentPlan.modules.includes("Appointments")) { spAiCurrentPlan.modules.push("Appointments"); spAiCurrentPlan.pages.push("Appointments"); }
+  input.value = ""; renderShopPilotAppPlan(spAiCurrentPlan); spAiSaveIndicator();
+  setMsg("spAiBuilderMessage", "Change added to your editable proposal. It has not been applied to your live workspace.");
+}
+function spAiRestoreOriginal() {
+  if (!spAiOriginalPlan) return;
+  if (!confirm("Restore the plan to its original generated version? Your current draft edits will be replaced.")) return;
+  spAiCurrentPlan = spAiClone(spAiOriginalPlan); spAiAnswers = {};
+  renderShopPilotAppPlan(spAiCurrentPlan);
+  setMsg("spAiBuilderMessage", "Original generated plan restored. Live business data was not changed.");
+}
+function renderShopPilotAppPlan(plan) {
+  spAiCurrentPlan = spAiClone(plan);
+  const list = (id, key) => spAiRenderEditableList(id, key, spAiCurrentPlan[key]);
+  document.getElementById("spAiBuilderAppName").textContent = typeof plan.appName === "string" ? plan.appName.slice(0,100) : "Your proposed app";
+  document.getElementById("spAiBuilderSummary").textContent = typeof plan.summary === "string" ? plan.summary.slice(0,1000) : "";
+  list("spAiBuilderModules","modules"); list("spAiBuilderPages","pages"); list("spAiBuilderWorkflows","workflows");
+  spAiRenderEntities(); spAiRenderQuestions(spAiCurrentPlan);
   document.getElementById("spAiBuilderResult").hidden = false;
 }
-
 function buildShopPilotTemplatePlan(promptText) {
   const text = String(promptText || "").toLowerCase();
   const has = (...terms) => terms.some(term => text.includes(term));
