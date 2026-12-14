@@ -4119,21 +4119,38 @@ function spAiRenderQuestions(plan) {
     const title=document.createElement("span");title.textContent=question;
     const lower=question.toLowerCase();let control;
     const setValue=value=>{spAiAnswers[question]=value;spAiUpdateQuestionProgress();spAiSaveIndicator();};
-    if(/table service|takeaway|delivery|combination/.test(lower)){
+    if(/which tasks|all three/.test(lower)){
+      control=document.createElement("div");control.className="sp-ai-choice-group";
+      ["Appointments","Stock tracking","Customer records"].forEach(option=>{
+        const item=document.createElement("label");item.className="sp-ai-choice";
+        const input=document.createElement("input");input.type="checkbox";input.checked=Array.isArray(spAiAnswers[question])&&spAiAnswers[question].includes(option);
+        input.addEventListener("change",()=>{const values=Array.isArray(spAiAnswers[question])?[...spAiAnswers[question]]:[];const next=input.checked?[...new Set([...values,option])]:values.filter(v=>v!==option);setValue(next);});
+        const caption=document.createElement("span");caption.textContent=option;item.append(input,caption);control.appendChild(item);
+      });
+    } else if(/multiple branches|one .*location|separately at each branch/.test(lower)){
+      control=document.createElement("div");control.className="sp-ai-choice-group";
+      ["One location","Multiple locations"].forEach(option=>{
+        const item=document.createElement("label");item.className="sp-ai-choice";
+        const input=document.createElement("input");input.type="radio";input.name="spAiQuestion"+questions.indexOf(question);input.value=option;input.checked=spAiAnswers[question]===option;
+        input.addEventListener("change",()=>setValue(option));
+        const caption=document.createElement("span");caption.textContent=option;item.append(input,caption);control.appendChild(item);
+      });
+    } else if(/should|do you need|need |would you like|require/.test(lower)){
+      control=document.createElement("label");control.className="sp-ai-switch-row";
+      const input=document.createElement("input");input.type="checkbox";input.checked=spAiAnswers[question]==="Yes";
+      input.addEventListener("change",()=>{setValue(input.checked?"Yes":"No");caption.textContent=input.checked?"Yes, include this":"No, not needed";});
+      const caption=document.createElement("span");caption.textContent=input.checked?"Yes, include this":"No, not needed";control.append(input,caption);
+    } else if(/table service|takeaway|delivery|combination/.test(lower)){
       control=document.createElement("select");
       ["Select an operating model","Table service","Takeaway","Delivery","Combination"].forEach((v,i)=>{const o=document.createElement("option");o.value=i?v:"";o.textContent=v;control.appendChild(o);});
-    } else if(/multiple branches|one .*location|separately at each branch/.test(lower)){
-      control=document.createElement("select");
-      [["","Choose an option"],["One location","One location"],["Multiple locations","Multiple locations"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;control.appendChild(o);});
-    } else if(/should|do you need|need |would you like|require/.test(lower)){
-      control=document.createElement("select");
-      [["","Choose an option"],["Yes","Yes"],["No","No"],["Not sure yet","Not sure yet"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;control.appendChild(o);});
     } else {
       control=document.createElement("input");control.type="text";control.placeholder="Type your answer...";
     }
-    control.value=spAiAnswers[question]||"";
-    control.addEventListener("change",()=>setValue(control.value));
-    control.addEventListener("input",()=>setValue(control.value));
+    if((control.tagName==="INPUT"&&control.type==="text")||control.tagName==="SELECT"){
+      control.value=spAiAnswers[question]||"";
+      control.addEventListener("change",()=>setValue(control.value));
+      control.addEventListener("input",()=>setValue(control.value));
+    }
     row.append(title,control);target.appendChild(row);
   });
   spAiUpdateQuestionProgress();
