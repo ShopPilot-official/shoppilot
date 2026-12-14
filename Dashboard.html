@@ -784,10 +784,16 @@
     .sp-ai-question-row input,.sp-ai-question-row select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:inherit;font-weight:400}
     .sp-ai-question-row input:focus,.sp-ai-question-row select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
     .sp-ai-question-row .sp-ai-answer-hint{font-size:10px;color:var(--muted);font-weight:400}
+    .sp-ai-choice-group{display:flex;flex-wrap:wrap;gap:9px}
+    .sp-ai-choice{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--input);font-size:11px;font-weight:500;cursor:pointer}
+    .sp-ai-choice input{width:auto;min-height:0;accent-color:#06b6d4}
+    .sp-ai-switch-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input);font-size:11px;cursor:pointer}
+    .sp-ai-switch-row input{width:17px;min-height:0;height:17px;accent-color:#06b6d4}
     .sp-ai-decision-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}.sp-ai-decision-footer>span{max-width:440px;color:var(--muted);font-size:10px;line-height:1.5}.sp-ai-decision-footer .primary-btn{margin:0}
     .sp-ai-stage-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
     .sp-ai-preview-banner{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px;border:1px solid rgba(56,189,248,.24);border-radius:14px;background:linear-gradient(110deg,rgba(14,165,233,.12),rgba(99,102,241,.06))}
     .sp-ai-preview-banner strong{font-size:19px}.sp-ai-preview-banner p{margin-top:5px;color:var(--muted);font-size:12px}.sp-ai-preview-tag{padding:7px 10px;border:1px solid var(--border);border-radius:99px;color:var(--cyan);font-size:9px;font-weight:800;letter-spacing:.08em}
+    .sp-ai-diff-note{margin:10px 2px 0;color:var(--muted);font-size:10px;line-height:1.5}
     .sp-ai-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:16px}
     .sp-ai-preview-card{min-width:0;border:1px solid var(--border);border-radius:13px;background:var(--card);overflow:hidden}
     .sp-ai-preview-card summary{display:flex;align-items:center;gap:10px;padding:15px;cursor:pointer;list-style:none;font-size:13px;font-weight:750}.sp-ai-preview-card summary::-webkit-details-marker{display:none}.sp-ai-preview-card summary>span{color:var(--cyan);font-size:17px}.sp-ai-preview-card summary em{margin-left:auto;color:var(--muted);font-size:10px;font-style:normal}
@@ -1781,7 +1787,7 @@
       <div class="sp-ai-stage-panel" id="spAiStage3" hidden>
         <div class="panel sp-ai-result-panel">
           <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 03 · PREVIEW</span><h3>Review your application blueprint</h3><p class="panel-description">This preview is rendered from your current editable proposal, not a mock-up. Expand each area to inspect its contents.</p></div><span class="sp-ai-plan-status"><span></span> READY FOR REVIEW</span></div>
-          <div class="sp-ai-preview-banner"><div><strong id="spAiPreviewName">Your proposed app</strong><p id="spAiPreviewSummary"></p></div><span class="sp-ai-preview-tag">CONFIGURATION PREVIEW</span></div>
+          <div class="sp-ai-preview-banner"><div><strong id="spAiPreviewName">Your proposed app</strong><p id="spAiPreviewSummary"></p></div><span class="sp-ai-preview-tag">CONFIGURATION PREVIEW</span></div><p class="sp-ai-diff-note">Proposal view only: the current backend does not provide a live configuration baseline, so additions, modifications and removals cannot yet be verified against an active app.</p>
           <div class="sp-ai-preview-grid">
             <details open class="sp-ai-preview-card"><summary><span>▦</span> Pages & navigation <em id="spAiPreviewPageCount">0</em></summary><div id="spAiPreviewPages"></div></details>
             <details open class="sp-ai-preview-card"><summary><span>◈</span> Modules <em id="spAiPreviewModuleCount">0</em></summary><div id="spAiPreviewModules"></div></details>
