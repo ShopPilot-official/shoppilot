@@ -4217,7 +4217,8 @@ function renderShopPilotAppPlan(plan) {
   document.getElementById("spAiBuilderSummary").textContent = typeof plan.summary === "string" ? plan.summary.slice(0,1000) : "";
   list("spAiBuilderModules","modules"); list("spAiBuilderPages","pages"); list("spAiBuilderWorkflows","workflows");
   spAiRenderEntities(); spAiRenderQuestions(spAiCurrentPlan);
-  document.getElementById("spAiBuilderResult").hidden = false;
+  const stageTwo = document.getElementById("spAiStage2");
+  if (stageTwo) stageTwo.hidden = false;
 }
 function buildShopPilotTemplatePlan(promptText) {
   const text = String(promptText || "").toLowerCase();
@@ -4348,7 +4349,7 @@ function buildShopPilotTemplatePlan(promptText) {
 function generateShopPilotAppPlan() {
   const prompt = document.getElementById("spAiBuilderPrompt");
   const button = document.getElementById("spAiBuilderGenerate");
-  const result = document.getElementById("spAiBuilderResult");
+  const result = document.getElementById("spAiStage2");
   const value = prompt ? prompt.value.trim() : "";
 
   if (!value || value.length > 5000) {
