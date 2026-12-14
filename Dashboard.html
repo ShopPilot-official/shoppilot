@@ -3964,6 +3964,18 @@ function initShopPilotAiBuilder() {
     prompt.dataset.counterReady = "true";
   }
   spAiLoadDraft();
+  if (prompt && !spAiCurrentPlan) {
+    try {
+      const setup = JSON.parse(localStorage.getItem("spShopPilotSignupSetup") || "null");
+      if (setup && typeof setup.brief === "string" && setup.brief.trim()) {
+        prompt.value = setup.brief.slice(0,5000);
+        prompt.dispatchEvent(new Event("input", {bubbles:true}));
+        const message = document.getElementById("spAiBuilderMessage");
+        if (message) message.textContent = "Your signup choices are ready. Review the brief, then generate your starting blueprint.";
+        localStorage.removeItem("spShopPilotSignupSetup");
+      }
+    } catch (_) {}
+  }
 }
 
 let spAiCurrentPlan = null;
@@ -4586,6 +4598,11 @@ async function startShopPilotDashboard() {
 
     loadDashboardChart();
     await Promise.all([loadDashboardData(), loadProducts()]);
+    try {
+      if (localStorage.getItem("spShopPilotSignupSetup")) {
+        navTo("ai-builder");
+      }
+    } catch (_) {}
   } catch (error) {
     console.warn("ShopPilot startup:", error);
     const status = document.getElementById("spOfflineStatus");

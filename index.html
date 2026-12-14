@@ -141,6 +141,11 @@
       width:100%; padding:13px; border-radius:9px; border:1px solid #263750;
       background:#0b1220; color:white; outline:none;
     }
+    .sp-signup-options{display:grid;grid-template-columns:1fr 1fr;gap:11px 14px;margin-top:5px}
+    .sp-signup-options label{display:flex;align-items:center;gap:8px;margin:0;color:#dce8f8;font-size:12px}
+    .sp-signup-options input{width:16px;height:16px;accent-color:#087cff}
+    .sp-signup-setup select:focus,.sp-signup-setup textarea:focus{outline:2px solid rgba(0,124,255,.45);outline-offset:2px}
+    @media(max-width:520px){.sp-signup-options{grid-template-columns:1fr}}
     .auth-card input:focus { border-color:#087cff; }
     .auth-submit {
       width:100%; padding:15px; margin-top:25px; border:none; border-radius:9px;
@@ -391,7 +396,33 @@
             <button type="button" id="loginTab" onclick="switchAuth('login')">Sign In</button>
           </div>
 
-          <form id="registerForm">
+          <div id="spSignupSetup" class="sp-signup-setup">
+            <span class="auth-tag">STEP 1 OF 2 · BUSINESS SETUP</span>
+            <h3 style="margin:12px 0 8px;color:#f8fafc;">Let's set up your workspace</h3>
+            <p style="color:#a8bad4;font-size:13px;line-height:1.6;margin-bottom:16px;">Choose your business type and the tools you need. We'll prepare a starting blueprint in ShopPilot App Studio.</p>
+            <label for="spSignupBusinessType">What kind of business do you run?</label>
+            <select id="spSignupBusinessType" style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;">
+              <option value="">Choose a business type</option><option value="supermarket">Supermarket / Grocery</option><option value="retail shop">Retail shop</option><option value="restaurant">Restaurant / Café</option><option value="salon">Salon / Barbershop</option><option value="pharmacy">Pharmacy</option><option value="other business">Other business</option>
+            </select>
+            <fieldset style="border:1px solid #263750;border-radius:12px;padding:14px;margin-top:16px;">
+              <legend style="padding:0 7px;color:#dce8f8;font-size:13px;">Choose the tools you need</legend>
+              <div class="sp-signup-options">
+                <label><input type="checkbox" value="inventory and low-stock alerts" checked> Inventory & stock alerts</label>
+                <label><input type="checkbox" value="sales and checkout" checked> Sales & checkout</label>
+                <label><input type="checkbox" value="expenses and profit reports" checked> Expenses & profit reports</label>
+                <label><input type="checkbox" value="supplier management"> Supplier management</label>
+                <label><input type="checkbox" value="employee management"> Employee management</label>
+                <label><input type="checkbox" value="customer credit accounts"> Customer credit accounts</label>
+                <label><input type="checkbox" value="barcode scanning"> Barcode scanning</label>
+                <label><input type="checkbox" value="multiple branches"> Multiple branches</label>
+              </div>
+            </fieldset>
+            <label for="spSignupExtra">Anything else? (optional)</label>
+            <textarea id="spSignupExtra" rows="3" maxlength="700" placeholder="Describe any other feature you need..." style="width:100%;padding:13px;border-radius:9px;border:1px solid #263750;background:#0b1220;color:white;font:inherit;resize:vertical;"></textarea>
+            <button class="auth-submit" type="button" onclick="continueShopPilotSignup()">Continue to account details →</button>
+          </div>
+          <form id="registerForm" style="display:none;">
+            <div style="padding:10px 12px;border-radius:10px;background:rgba(0,124,255,.1);color:#b8dcff;font-size:12px;margin-bottom:12px;">STEP 2 OF 2 · CREATE YOUR ACCOUNT <button type="button" onclick="backToShopPilotSetup()" style="float:right;border:0;background:none;color:#00c8ff;cursor:pointer;">← Edit setup</button></div>
             <label for="shopName">Business Name</label>
             <input id="shopName" type="text" placeholder="e.g. John's Store" maxlength="100" autocomplete="organization" required>
             <label for="registerPhone">Phone Number</label>
@@ -521,15 +552,36 @@
 
     function switchAuth(mode) {
       const isRegister = mode === "register";
-      document.getElementById("registerForm").style.display = isRegister ? "block" : "none";
+      document.getElementById("registerForm").style.display = "none";
+      document.getElementById("spSignupSetup").style.display = isRegister ? "block" : "none";
       document.getElementById("loginForm").style.display = isRegister ? "none" : "block";
       document.getElementById("registerTab").classList.toggle("active",isRegister);
       document.getElementById("loginTab").classList.toggle("active",!isRegister);
       document.getElementById("authTitle").textContent = isRegister ? "Create your ShopPilot account" : "Welcome back";
       document.getElementById("authDescription").textContent = isRegister
-        ? "Join ShopPilot and manage your shop smarter."
+        ? "Choose your business setup, then create your account."
         : "Sign in to access your business dashboard.";
       document.getElementById("authMessage").textContent = "";
+    }
+
+    function continueShopPilotSignup() {
+      const businessType = document.getElementById("spSignupBusinessType").value;
+      if (!businessType) { setAuthMessage("Choose your business type to continue."); return; }
+      const selected = [...document.querySelectorAll("#spSignupSetup .sp-signup-options input:checked")].map(input => input.value);
+      if (!selected.length) { setAuthMessage("Choose at least one tool for your workspace."); return; }
+      const extra = document.getElementById("spSignupExtra").value.trim();
+      const brief = "Set up a " + businessType + " management app with " + selected.join(", ") + "." + (extra ? " Additional requirements: " + extra : "");
+      try { localStorage.setItem("spShopPilotSignupSetup", JSON.stringify({brief, businessType, selected, createdAt:new Date().toISOString()})); } catch (_) {}
+      document.getElementById("spSignupSetup").style.display = "none";
+      document.getElementById("registerForm").style.display = "block";
+      setAuthMessage("Your workspace brief is ready. Now create your account.");
+      document.getElementById("shopName").focus();
+    }
+
+    function backToShopPilotSetup() {
+      document.getElementById("registerForm").style.display = "none";
+      document.getElementById("spSignupSetup").style.display = "block";
+      setAuthMessage("");
     }
 
     function setAuthMessage(message) {
