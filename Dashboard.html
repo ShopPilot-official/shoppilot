@@ -766,6 +766,47 @@
     .sp-ai-decision-footer .primary-btn{margin:0}
     @media(max-width:650px){.sp-ai-question-list{grid-template-columns:1fr}.sp-ai-decision-center{padding:16px}.sp-ai-decision-heading{flex-direction:column}.sp-ai-decision-footer>*{width:100%}.sp-ai-decision-footer .primary-btn{width:100%}}
 
+    /* Four-stage App Studio workspace */
+    .sp-ai-workflow{display:flex;align-items:center;gap:10px;padding:13px 16px;margin:0 0 20px;border:1px solid var(--border);border-radius:15px;background:var(--panel);box-shadow:var(--shadow)}
+    .sp-ai-workflow>i{height:1px;flex:1;background:var(--border);min-width:8px}
+    .sp-ai-stage-tab{display:grid;grid-template-columns:34px auto;grid-template-rows:auto auto;align-items:center;column-gap:9px;min-width:0;padding:8px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);text-align:left;cursor:pointer}
+    .sp-ai-stage-tab>span{grid-row:1/3;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--card);font-size:11px;font-weight:800}
+    .sp-ai-stage-tab b{font-size:12px;color:var(--text)}.sp-ai-stage-tab small{font-size:10px;color:var(--muted);margin-top:2px}
+    .sp-ai-stage-tab.active{background:rgba(56,189,248,.09);border-color:rgba(56,189,248,.28)}.sp-ai-stage-tab.active>span,.sp-ai-stage-tab.complete>span{background:linear-gradient(135deg,#0891b2,#2563eb);color:#fff}
+    .sp-ai-stage-tab.complete b{color:#38bdf8}.sp-ai-stage-tab:disabled{opacity:.45;cursor:not-allowed}
+    .sp-ai-stage-panel[hidden]{display:none!important}.sp-ai-stage-panel .sp-ai-result-panel{margin-top:0}
+    .sp-ai-decision-center{margin:0 0 20px;padding:22px;border:1px solid rgba(56,189,248,.3);border-radius:16px;background:linear-gradient(135deg,rgba(56,189,248,.08),var(--panel) 65%)}
+    .sp-ai-decision-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:15px}.sp-ai-decision-heading h3{margin:7px 0 5px;font-size:19px}.sp-ai-decision-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+    .sp-ai-decision-count{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(56,189,248,.3);border-radius:20px;color:var(--cyan);font-size:9px;font-weight:800;letter-spacing:.08em}
+    .sp-ai-question-progress{height:5px;margin:0 0 15px;overflow:hidden;border-radius:99px;background:var(--border)}.sp-ai-question-progress span{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#06b6d4,#6366f1);transition:width .25s ease}
+    .sp-ai-question-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .sp-ai-question-row{display:flex;flex-direction:column;gap:9px;padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:12px;font-weight:650}
+    .sp-ai-question-row input,.sp-ai-question-row select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:inherit;font-weight:400}
+    .sp-ai-question-row input:focus,.sp-ai-question-row select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+    .sp-ai-question-row .sp-ai-answer-hint{font-size:10px;color:var(--muted);font-weight:400}
+    .sp-ai-choice-group{display:flex;flex-wrap:wrap;gap:9px}
+    .sp-ai-choice{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--input);font-size:11px;font-weight:500;cursor:pointer}
+    .sp-ai-choice input{width:auto;min-height:0;accent-color:#06b6d4}
+    .sp-ai-switch-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input);font-size:11px;cursor:pointer}
+    .sp-ai-switch-row input{width:17px;min-height:0;height:17px;accent-color:#06b6d4}
+    .sp-ai-decision-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}.sp-ai-decision-footer>span{max-width:440px;color:var(--muted);font-size:10px;line-height:1.5}.sp-ai-decision-footer .primary-btn{margin:0}
+    .sp-ai-stage-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+    .sp-ai-preview-banner{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px;border:1px solid rgba(56,189,248,.24);border-radius:14px;background:linear-gradient(110deg,rgba(14,165,233,.12),rgba(99,102,241,.06))}
+    .sp-ai-preview-banner strong{font-size:19px}.sp-ai-preview-banner p{margin-top:5px;color:var(--muted);font-size:12px}.sp-ai-preview-tag{padding:7px 10px;border:1px solid var(--border);border-radius:99px;color:var(--cyan);font-size:9px;font-weight:800;letter-spacing:.08em}
+    .sp-ai-diff-note{margin:10px 2px 0;color:var(--muted);font-size:10px;line-height:1.5}
+    .sp-ai-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:16px}
+    .sp-ai-preview-card{min-width:0;border:1px solid var(--border);border-radius:13px;background:var(--card);overflow:hidden}
+    .sp-ai-preview-card summary{display:flex;align-items:center;gap:10px;padding:15px;cursor:pointer;list-style:none;font-size:13px;font-weight:750}.sp-ai-preview-card summary::-webkit-details-marker{display:none}.sp-ai-preview-card summary>span{color:var(--cyan);font-size:17px}.sp-ai-preview-card summary em{margin-left:auto;color:var(--muted);font-size:10px;font-style:normal}
+    .sp-ai-preview-content{padding:0 15px 15px}.sp-ai-preview-item{padding:9px 0;border-top:1px solid var(--border);font-size:12px;color:var(--text)}.sp-ai-preview-item small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.5}
+    .sp-ai-safety-note{display:flex;gap:12px;margin-top:16px;padding:14px;border:1px solid rgba(16,185,129,.22);border-radius:11px;background:rgba(16,185,129,.06);font-size:11px;line-height:1.6}.sp-ai-safety-note strong{color:#34d399;white-space:nowrap}.sp-ai-safety-note span{color:var(--muted)}
+    .sp-ai-state-pill{display:inline-flex;padding:7px 10px;border-radius:99px;border:1px solid var(--border);font-size:9px;font-weight:800;letter-spacing:.08em}.sp-ai-state-pill.blocked{color:#fbbf24;background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.25)}.sp-ai-state-pill.draft{color:var(--cyan)}
+    .sp-ai-final-review{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:17px}.sp-ai-review-stat{padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--card)}.sp-ai-review-stat b{display:block;font-size:22px}.sp-ai-review-stat span{color:var(--muted);font-size:10px}
+    .sp-ai-apply-block{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:18px;border:1px solid rgba(245,158,11,.25);border-radius:14px;background:rgba(245,158,11,.055)}
+    .sp-ai-apply-lock{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:rgba(245,158,11,.12);color:#fbbf24;font-size:22px}.sp-ai-apply-block h4{font-size:14px}.sp-ai-apply-block p{margin:5px 0;color:var(--muted);font-size:11px;line-height:1.6}.sp-ai-apply-block small{color:var(--muted);font-size:10px;line-height:1.5}.sp-ai-apply-block button{margin:0;white-space:nowrap}
+    .sp-ai-history-panel{margin-top:22px;padding-top:20px;border-top:1px solid var(--border)}.sp-ai-history-list{display:grid;gap:9px}.sp-ai-history-empty{padding:17px;border:1px dashed var(--border);border-radius:11px;color:var(--muted);font-size:11px;text-align:center}.sp-ai-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--card)}.sp-ai-history-item strong{display:block;font-size:11px}.sp-ai-history-item small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+    @media(max-width:760px){.sp-ai-workflow{gap:3px;padding:8px}.sp-ai-workflow>i{min-width:2px}.sp-ai-stage-tab{grid-template-columns:28px auto;padding:7px 4px;column-gap:5px}.sp-ai-stage-tab>span{width:26px;height:26px}.sp-ai-stage-tab small{display:none}.sp-ai-stage-tab b{font-size:10px}.sp-ai-question-list,.sp-ai-preview-grid{grid-template-columns:1fr}.sp-ai-final-review{grid-template-columns:repeat(3,minmax(0,1fr))}.sp-ai-apply-block{grid-template-columns:38px 1fr}.sp-ai-apply-block button{grid-column:1/-1;width:100%}}
+    @media(max-width:520px){.sp-ai-workflow{align-items:stretch}.sp-ai-stage-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;flex:1}.sp-ai-stage-tab>span{grid-row:auto}.sp-ai-stage-tab b{font-size:9px}.sp-ai-stage-actions>*{width:100%}.sp-ai-decision-heading{flex-direction:column}.sp-ai-decision-footer>*{width:100%}.sp-ai-decision-footer .primary-btn{width:100%}.sp-ai-final-review{grid-template-columns:1fr}.sp-ai-history-item{align-items:flex-start;flex-direction:column}.sp-ai-history-item button{width:100%}.sp-ai-preview-banner{align-items:flex-start;flex-direction:column}}
+
     /* Interactive App Studio editor */
     .sp-ai-editor-panel{margin-top:20px;padding:20px;border:1px solid var(--border);border-radius:15px;background:var(--input)}
     .sp-ai-editor-heading,.sp-ai-entity-top,.sp-ai-version-actions,.sp-ai-answer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1680,73 +1721,92 @@
       <div class="panel"><h3>Coming next</h3><p class="panel-description">Custom fields, custom modules, workflow automation and form builder are planned for later stages. Core sales, inventory and financial calculations will remain protected.</p></div>
     </section>
 
-    <!-- AI APP BUILDER -->
+    <!-- AI APP STUDIO -->
     <section class="page-section" id="ai-builder">
       <div class="sp-ai-builder-hero">
         <div class="sp-ai-hero-copy">
           <span class="sp-ai-eyebrow"><span class="sp-ai-pulse"></span> SHOPPILOT APP STUDIO</span>
-          <h2>Build a workspace that works <span>your way.</span></h2>
-          <p>Describe your business. Get a structured starting plan with the pages, tools, data and workflows your team needs.</p>
-          <div class="sp-ai-hero-points"><span>✦ Free to use</span><span>✦ No setup changes</span><span>✦ Review before applying</span></div>
+          <h2>Design your next workspace <span>with clarity.</span></h2>
+          <p>Turn a business brief into an editable application blueprint. Review every proposed page, module, data structure and workflow before anything could be activated.</p>
+          <div class="sp-ai-hero-points"><span>✦ Free template planner</span><span>✦ Owner-controlled review</span><span>✦ Live data stays protected</span></div>
         </div>
-        <div class="sp-ai-hero-art" aria-hidden="true">
-          <div class="sp-ai-orbit sp-ai-orbit-one"></div>
-          <div class="sp-ai-orbit sp-ai-orbit-two"></div>
-          <div class="sp-ai-orb">✦</div>
-          <span class="sp-ai-float sp-ai-float-one">Inventory</span>
-          <span class="sp-ai-float sp-ai-float-two">Reports</span>
-          <span class="sp-ai-float sp-ai-float-three">Workflows</span>
-        </div>
+        <div class="sp-ai-hero-art" aria-hidden="true"><div class="sp-ai-orbit sp-ai-orbit-one"></div><div class="sp-ai-orbit sp-ai-orbit-two"></div><div class="sp-ai-orb">✦</div><span class="sp-ai-float sp-ai-float-one">Blueprint</span><span class="sp-ai-float sp-ai-float-two">Data model</span><span class="sp-ai-float sp-ai-float-three">Workflows</span></div>
       </div>
 
-      <div class="panel sp-ai-builder-input-panel">
-        <div class="sp-ai-section-heading">
-          <div><span class="sp-ai-step">STEP 01</span><h3>Tell us what you're building</h3><p class="panel-description">Start with a business type or describe the exact way you work.</p></div>
-          <span class="sp-ai-free-tag">FREE PLANNER</span>
-        </div>
-        <label for="spAiBuilderPrompt">Describe your ideal business app</label>
-        <textarea id="spAiBuilderPrompt" maxlength="5000" rows="6" placeholder="Example: Build a supermarket management app with barcode scanning, supplier management, stock control, employee management, expenses and profit reports." style="display:block;width:100%;margin-top:9px;padding:15px;border:1px solid var(--border);border-radius:13px;background:var(--input);color:var(--text);font:inherit;resize:vertical;line-height:1.65;"></textarea>
-        <div class="sp-ai-input-meta"><span class="panel-description" id="spAiBuilderCount" style="margin:0;">0 / 5000 characters</span><span class="sp-ai-hint">Be as specific as you like</span></div>
-        <div class="sp-ai-examples">
-          <span class="sp-ai-examples-label">QUICK START</span>
-          <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a supermarket management app with barcode scanning, supplier management, stock control, staff access and profit reports.')">🛒 Supermarket</button>
-          <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a restaurant management app with menu management, table orders, kitchen status, ingredient stock and daily sales reports.')">🍽️ Restaurant</button>
-          <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a retail shop app with product inventory, checkout, supplier purchases, expenses and employee permissions.')">🏪 Retail shop</button>
-          <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a salon booking app with appointments, customer records, services, staff schedules and payments.')">✂️ Salon</button>
-        </div>
-        <div class="sp-ai-generate-row">
-          <span class="sp-ai-privacy-note"><span>✓</span> Your plan is only a proposal. Nothing is changed.</span>
-          <button type="button" class="primary-btn sp-ai-generate-btn" id="spAiBuilderGenerate" onclick="generateShopPilotAppPlan()" style="margin-top:0;">Generate my plan <span>→</span></button>
-        </div>
-        <p id="spAiBuilderMessage" class="status-msg" aria-live="polite"></p>
-      </div>
+      <nav class="sp-ai-workflow" aria-label="App Studio stages">
+        <button type="button" class="sp-ai-stage-tab active" data-stage="1" onclick="spAiGoStage(1)"><span>01</span><b>Describe</b><small>Business brief</small></button>
+        <i aria-hidden="true"></i>
+        <button type="button" class="sp-ai-stage-tab" data-stage="2" onclick="spAiGoStage(2)" disabled><span>02</span><b>Configure</b><small>Shape the plan</small></button>
+        <i aria-hidden="true"></i>
+        <button type="button" class="sp-ai-stage-tab" data-stage="3" onclick="spAiGoStage(3)" disabled><span>03</span><b>Preview</b><small>Inspect blueprint</small></button>
+        <i aria-hidden="true"></i>
+        <button type="button" class="sp-ai-stage-tab" data-stage="4" onclick="spAiGoStage(4)" disabled><span>04</span><b>Apply</b><small>Final review</small></button>
+      </nav>
 
-      <div class="panel sp-ai-result-panel" id="spAiBuilderResult" hidden>
-        <div class="sp-ai-result-heading">
-          <div><span class="sp-ai-step">STEP 02 · YOUR BLUEPRINT</span><h3 id="spAiBuilderAppName">Your proposed app</h3><p class="panel-description" id="spAiBuilderSummary"></p></div>
-          <span class="sp-ai-plan-status"><span></span> PLAN ONLY · NOT APPLIED</span>
-        </div>
-        <div class="sp-ai-questions-card sp-ai-decision-center" id="spAiBuilderQuestionsWrap" hidden>
-          <div class="sp-ai-decision-heading">
-            <div><span class="sp-ai-step">YOUR INPUT NEEDED</span><h3>Let’s shape this app around your business</h3><p>Answer these questions so the proposed workspace matches how you actually operate.</p></div>
-            <span class="sp-ai-decision-count">DECISIONS</span>
+      <div class="sp-ai-stage-panel" id="spAiStage1">
+        <div class="panel sp-ai-builder-input-panel">
+          <div class="sp-ai-section-heading"><div><span class="sp-ai-step">STAGE 01 · DESCRIBE</span><h3>What should your business app do?</h3><p class="panel-description">Describe the business, the people using it and the work you want to manage.</p></div><span class="sp-ai-free-tag">FREE PLANNER</span></div>
+          <label for="spAiBuilderPrompt">Your app brief</label>
+          <textarea id="spAiBuilderPrompt" maxlength="5000" rows="7" placeholder="Example: Build a supermarket management app with barcode scanning, supplier management, stock control, employee access, expenses and profit reports." style="display:block;width:100%;margin-top:9px;padding:17px;border:1px solid var(--border);border-radius:13px;background:var(--input);color:var(--text);font:inherit;resize:vertical;line-height:1.7;"></textarea>
+          <div class="sp-ai-input-meta"><span class="panel-description" id="spAiBuilderCount" style="margin:0;">0 / 5000 characters</span><span class="sp-ai-hint">Specific details produce a more useful starting blueprint.</span></div>
+          <div class="sp-ai-examples"><span class="sp-ai-examples-label">START WITH AN EXAMPLE</span>
+            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a supermarket management app with barcode scanning, supplier management, stock control, staff access and profit reports.')">🛒 Supermarket</button>
+            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a restaurant management app with menu management, table orders, kitchen status, ingredient stock and daily sales reports.')">🍽️ Restaurant</button>
+            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a retail shop app with product inventory, checkout, supplier purchases, expenses and employee permissions.')">🏪 Retail</button>
+            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a salon booking app with appointments, customer records, services, staff schedules and payments.')">✂️ Salon</button>
           </div>
-          <div id="spAiBuilderQuestions" class="sp-ai-question-list"></div>
-          <div class="sp-ai-decision-footer"><span>Your answers update the proposal only. Nothing changes in your live workspace.</span><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers &amp; update plan <span>→</span></button></div>
+          <div class="sp-ai-generate-row"><span class="sp-ai-privacy-note"><span>✓</span> Generating a plan does not change your live ShopPilot workspace.</span><button type="button" class="primary-btn sp-ai-generate-btn" id="spAiBuilderGenerate" onclick="generateShopPilotAppPlan()" style="margin-top:0;">Generate app plan <span>→</span></button></div>
+          <p id="spAiBuilderMessage" class="status-msg" aria-live="polite"></p>
         </div>
-        <div class="sp-ai-plan-grid">
-          <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▦</span><h3>Modules</h3></div><ul id="spAiBuilderModules"></ul></div>
-          <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▤</span><h3>Pages</h3></div><ul id="spAiBuilderPages"></ul></div>
-          <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">◈</span><h3>Data structure</h3></div><div id="spAiBuilderEntities"></div></div>
-          <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">⤳</span><h3>Workflows</h3></div><ul id="spAiBuilderWorkflows"></ul></div>
-        </div>
+      </div>
 
-        <div class="sp-ai-editor-panel">
-          <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">CUSTOMISE YOUR BLUEPRINT</span><h3>Make it yours</h3><p class="panel-description">Answer questions, add requirements and edit any item before applying.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">All changes saved in this draft</span></div>
-          <div class="sp-ai-change-box"><label for="spAiBuilderChangeInput">Add a change or new requirement</label><textarea id="spAiBuilderChangeInput" rows="3" maxlength="1000" placeholder="Example: Add customer loyalty points and let managers approve discounts."></textarea><button type="button" class="primary-btn" onclick="spAiAddChange()">+ Add this change</button></div>
-          <div class="sp-ai-version-actions"><button type="button" class="secondary-btn" onclick="spAiSaveDraft()">Save draft</button><button type="button" class="secondary-btn" onclick="spAiRestoreOriginal()">Restore original plan</button><span>Plan editing only · Live workspace unchanged</span></div>
+      <div class="sp-ai-stage-panel" id="spAiStage2" hidden>
+        <div class="panel sp-ai-result-panel">
+          <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 02 · CONFIGURE</span><h3 id="spAiBuilderAppName">Your proposed app</h3><p class="panel-description" id="spAiBuilderSummary"></p></div><span class="sp-ai-plan-status"><span></span> DRAFT · NOT APPLIED</span></div>
+          <div class="sp-ai-decision-center" id="spAiBuilderQuestionsWrap" hidden>
+            <div class="sp-ai-decision-heading"><div><span class="sp-ai-step">BUSINESS REQUIREMENTS</span><h3>Let’s configure the details</h3><p>Answer the questions that will shape this proposal. You can revise every answer before previewing.</p></div><span class="sp-ai-decision-count" id="spAiDecisionCount">0 / 0 COMPLETE</span></div>
+            <div class="sp-ai-question-progress"><span id="spAiQuestionProgressBar"></span></div>
+            <div id="spAiBuilderQuestions" class="sp-ai-question-list"></div>
+            <div class="sp-ai-decision-footer"><span>Save your answers to this browser and update the proposed workflow preferences. Nothing is activated.</span><button type="button" class="primary-btn" onclick="spAiApplyAnswers()">Save answers &amp; update plan <span>✓</span></button></div>
+          </div>
+          <div class="sp-ai-editor-panel">
+            <div class="sp-ai-editor-heading"><div><span class="sp-ai-step">BLUEPRINT EDITOR</span><h3>Fine-tune your application</h3><p class="panel-description">Add, rename or remove proposed items. These edits affect the blueprint only.</p></div><span id="spAiBuilderEditStatus" class="sp-ai-edit-status">Draft not yet saved</span></div>
+            <div class="sp-ai-plan-grid">
+              <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▦</span><h3>Modules</h3></div><ul id="spAiBuilderModules"></ul></div>
+              <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">▤</span><h3>Pages & navigation</h3></div><ul id="spAiBuilderPages"></ul></div>
+              <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">◈</span><h3>Data structures</h3></div><div id="spAiBuilderEntities"></div></div>
+              <div class="sp-ai-result-card"><div class="sp-ai-card-heading"><span class="sp-ai-card-icon">⤳</span><h3>Workflows</h3></div><ul id="spAiBuilderWorkflows"></ul></div>
+            </div>
+            <div class="sp-ai-change-box"><label for="spAiBuilderChangeInput">Add a requirement</label><textarea id="spAiBuilderChangeInput" rows="3" maxlength="1000" placeholder="Example: Add customer loyalty points and require manager approval for discounts."></textarea><button type="button" class="primary-btn" onclick="spAiAddChange()">Add to blueprint</button></div>
+            <div class="sp-ai-version-actions"><button type="button" class="secondary-btn" onclick="spAiSaveDraft()">Save draft</button><span>Saved locally in this browser · Live workspace unchanged</span></div>
+          </div>
+          <div class="sp-ai-stage-actions"><button type="button" class="secondary-btn" onclick="spAiGoStage(1)">← Back to describe</button><button type="button" class="primary-btn" onclick="spAiSaveDraft();spAiGoStage(3)">Continue to preview →</button></div>
         </div>
-        <div class="sp-ai-result-footer"><span>✦ Your blueprint is ready for review.</span><span>Applying custom app changes will be a separate future step.</span></div>
+      </div>
+
+      <div class="sp-ai-stage-panel" id="spAiStage3" hidden>
+        <div class="panel sp-ai-result-panel">
+          <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 03 · PREVIEW</span><h3>Review your application blueprint</h3><p class="panel-description">This preview is rendered from your current editable proposal, not a mock-up. Expand each area to inspect its contents.</p></div><span class="sp-ai-plan-status"><span></span> READY FOR REVIEW</span></div>
+          <div class="sp-ai-preview-banner"><div><strong id="spAiPreviewName">Your proposed app</strong><p id="spAiPreviewSummary"></p></div><span class="sp-ai-preview-tag">CONFIGURATION PREVIEW</span></div><p class="sp-ai-diff-note">Proposal view only: the current backend does not provide a live configuration baseline, so additions, modifications and removals cannot yet be verified against an active app.</p>
+          <div class="sp-ai-preview-grid">
+            <details open class="sp-ai-preview-card"><summary><span>▦</span> Pages & navigation <em id="spAiPreviewPageCount">0</em></summary><div id="spAiPreviewPages"></div></details>
+            <details open class="sp-ai-preview-card"><summary><span>◈</span> Modules <em id="spAiPreviewModuleCount">0</em></summary><div id="spAiPreviewModules"></div></details>
+            <details class="sp-ai-preview-card"><summary><span>▤</span> Data structures <em id="spAiPreviewEntityCount">0</em></summary><div id="spAiPreviewEntities"></div></details>
+            <details class="sp-ai-preview-card"><summary><span>⤳</span> Workflows <em id="spAiPreviewWorkflowCount">0</em></summary><div id="spAiPreviewWorkflows"></div></details>
+          </div>
+          <div class="sp-ai-safety-note"><strong>Protected data</strong><span>Previewing a blueprint does not create tables, change navigation or modify sales, customers, inventory or other business records.</span></div>
+          <div class="sp-ai-stage-actions"><button type="button" class="secondary-btn" onclick="spAiGoStage(2)">← Back to edit</button><button type="button" class="primary-btn" onclick="spAiGoStage(4)">Continue to final review →</button></div>
+        </div>
+      </div>
+
+      <div class="sp-ai-stage-panel" id="spAiStage4" hidden>
+        <div class="panel sp-ai-result-panel">
+          <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 04 · APPLY</span><h3>Final review & activation</h3><p class="panel-description">Review the requested configuration before any live activation.</p></div><span class="sp-ai-state-pill blocked">NOT APPLIED</span></div>
+          <div class="sp-ai-final-review" id="spAiFinalReview"></div>
+          <div class="sp-ai-apply-block"><div class="sp-ai-apply-lock">⌑</div><div><h4>Live application is not connected yet</h4><p>ShopPilot’s current backend does not expose a validated configuration-apply, snapshot or rollback service. Applying this draft would be unsafe, so activation is disabled. No changes have been made.</p><small>Required before activation: owner-only server authorization, schema validation, atomic configuration writes, pre-apply snapshots and rollback support.</small></div><button type="button" class="primary-btn" disabled aria-disabled="true">Apply changes unavailable</button></div>
+          <div class="sp-ai-history-panel"><div class="sp-ai-editor-heading"><div><span class="sp-ai-step">LOCAL DRAFT CHECKPOINTS</span><h3>Draft history</h3><p class="panel-description">Snapshots saved on this browser only. These are not versions of your live application.</p></div><span class="sp-ai-state-pill draft">LOCAL ONLY</span></div><div id="spAiDraftHistory" class="sp-ai-history-list"></div></div>
+          <div class="sp-ai-stage-actions"><button type="button" class="secondary-btn" onclick="spAiGoStage(3)">← Back to preview</button><button type="button" class="secondary-btn" onclick="spAiGoStage(2)">Edit configuration</button></div>
+        </div>
       </div>
     </section>
 
@@ -3907,11 +3967,10 @@ function initShopPilotAiBuilder() {
   const prompt = document.getElementById("spAiBuilderPrompt");
   const count = document.getElementById("spAiBuilderCount");
   if (prompt && count && !prompt.dataset.counterReady) {
-    prompt.addEventListener("input", () => {
-      count.textContent = prompt.value.length + " / 5000 characters";
-    });
+    prompt.addEventListener("input", () => { count.textContent = prompt.value.length + " / 5000 characters"; });
     prompt.dataset.counterReady = "true";
   }
+  spAiLoadDraft();
 }
 
 let spAiCurrentPlan = null;
@@ -3919,15 +3978,114 @@ let spAiOriginalPlan = null;
 let spAiAnswers = {};
 
 function spAiClone(value) { return JSON.parse(JSON.stringify(value)); }
+function spAiStorageKey() {
+  const uid = firebase?.auth?.().currentUser?.uid || "guest";
+  return "spAiBuilderDraft:" + uid;
+}
+function spAiLoadDraft() {
+  if (spAiCurrentPlan) { spAiGoStage(2); return; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(spAiStorageKey()) || "null");
+    if (!saved || !saved.plan) return;
+    spAiCurrentPlan = spAiClone(saved.plan);
+    spAiOriginalPlan = saved.original ? spAiClone(saved.original) : spAiClone(saved.plan);
+    spAiAnswers = saved.answers && typeof saved.answers === "object" ? saved.answers : {};
+    renderShopPilotAppPlan(spAiCurrentPlan);
+    spAiGoStage(2);
+    const status = document.getElementById("spAiBuilderEditStatus");
+    if (status) status.textContent = "Draft restored from this browser";
+  } catch (_) {}
+}
 function spAiSaveDraft() {
   if (!spAiCurrentPlan) return;
   try {
-    const uid = firebase?.auth?.().currentUser?.uid || "guest";
-    localStorage.setItem("spAiBuilderDraft:" + uid, JSON.stringify({plan:spAiCurrentPlan, original:spAiOriginalPlan, answers:spAiAnswers}));
-    setMsg("spAiBuilderMessage", "Draft saved on this device. Your live ShopPilot workspace has not changed.");
+    const key = spAiStorageKey();
+    const snapshot = {plan:spAiCurrentPlan, original:spAiOriginalPlan, answers:spAiAnswers};
+    localStorage.setItem(key, JSON.stringify(snapshot));
+    const historyKey = key + ":history";
+    const history = JSON.parse(localStorage.getItem(historyKey) || "[]");
+    const fingerprint = JSON.stringify(snapshot.plan);
+    if (!history.length || history[0].fingerprint !== fingerprint) {
+      history.unshift({id:Date.now(), savedAt:new Date().toISOString(), plan:spAiClone(snapshot.plan), answers:spAiClone(snapshot.answers), original:snapshot.original?spAiClone(snapshot.original):null, fingerprint, summary:"Draft checkpoint"});
+      localStorage.setItem(historyKey, JSON.stringify(history.slice(0,10)));
+    }
+    const status = document.getElementById("spAiBuilderEditStatus");
+    if (status) status.textContent = "Saved on this browser";
+    spAiRenderDraftHistory();
+    setMsg("spAiBuilderMessage", "Draft and answers saved on this browser. Your live workspace has not changed.");
   } catch (error) {
     setMsg("spAiBuilderMessage", "Could not save this draft in this browser.", true);
   }
+}
+function spAiGoStage(stage) {
+  if (![1,2,3,4].includes(Number(stage))) return;
+  if (stage > 1 && !spAiCurrentPlan) { setMsg("spAiBuilderMessage","Generate an app plan before continuing.",true); return; }
+  if (stage >= 3) spAiRenderPreview();
+  if (stage === 4) spAiRenderFinalReview();
+  document.querySelectorAll(".sp-ai-stage-panel").forEach(panel => { panel.hidden = panel.id !== "spAiStage" + stage; });
+  document.querySelectorAll(".sp-ai-stage-tab").forEach(tab => {
+    const n = Number(tab.dataset.stage);
+    tab.classList.toggle("active", n === stage);
+    tab.classList.toggle("complete", n < stage && !!spAiCurrentPlan);
+    tab.disabled = n > 1 && !spAiCurrentPlan;
+    if (n === stage) tab.setAttribute("aria-current","step"); else tab.removeAttribute("aria-current");
+  });
+  window.scrollTo({top:document.getElementById("ai-builder")?.offsetTop || 0,behavior:"smooth"});
+}
+function spAiRenderPreview() {
+  if (!spAiCurrentPlan) return;
+  const plan = spAiCurrentPlan;
+  const putList = (id, items) => {
+    const target = document.getElementById(id); if (!target) return;
+    target.replaceChildren();
+    const wrap = document.createElement("div"); wrap.className = "sp-ai-preview-content";
+    (items || []).forEach(item => { const row = document.createElement("div"); row.className = "sp-ai-preview-item"; row.textContent = String(item); wrap.appendChild(row); });
+    if (!items || !items.length) { const empty = document.createElement("p"); empty.className="sp-ai-history-empty"; empty.textContent="No items proposed."; wrap.appendChild(empty); }
+    target.appendChild(wrap);
+  };
+  document.getElementById("spAiPreviewName").textContent = plan.appName || "Proposed application";
+  document.getElementById("spAiPreviewSummary").textContent = plan.summary || "";
+  const entities = (plan.dataEntities || []).map(entity => ({name:entity.name,fields:Array.isArray(entity.fields)?entity.fields:[]}));
+  const entityTarget = document.getElementById("spAiPreviewEntities");
+  entityTarget.replaceChildren();
+  const entityWrap = document.createElement("div"); entityWrap.className="sp-ai-preview-content";
+  entities.forEach(entity => { const row=document.createElement("div");row.className="sp-ai-preview-item";const name=document.createElement("strong");name.textContent=entity.name;const fields=document.createElement("small");fields.textContent=entity.fields.length?entity.fields.join(" · "):"No fields defined";row.append(name,fields);entityWrap.appendChild(row); });
+  entityTarget.appendChild(entityWrap);
+  putList("spAiPreviewPages",plan.pages); putList("spAiPreviewModules",plan.modules); putList("spAiPreviewWorkflows",plan.workflows);
+  document.getElementById("spAiPreviewPageCount").textContent=(plan.pages||[]).length;
+  document.getElementById("spAiPreviewModuleCount").textContent=(plan.modules||[]).length;
+  document.getElementById("spAiPreviewEntityCount").textContent=entities.length;
+  document.getElementById("spAiPreviewWorkflowCount").textContent=(plan.workflows||[]).length;
+}
+function spAiRenderFinalReview() {
+  if (!spAiCurrentPlan) return;
+  const p=spAiCurrentPlan, target=document.getElementById("spAiFinalReview"); target.replaceChildren();
+  [["Pages",(p.pages||[]).length],["Modules",(p.modules||[]).length],["Data entities",(p.dataEntities||[]).length],["Workflows",(p.workflows||[]).length],["Clarifications",Object.values(spAiAnswers||{}).filter(v=>String(v).trim()).length],["Status","Draft"]].forEach(([label,value])=>{
+    const card=document.createElement("div");card.className="sp-ai-review-stat";const val=document.createElement("b");val.textContent=String(value);const cap=document.createElement("span");cap.textContent=label;card.append(val,cap);target.appendChild(card);
+  });
+  spAiRenderDraftHistory();
+}
+function spAiRenderDraftHistory() {
+  const target=document.getElementById("spAiDraftHistory"); if(!target) return;
+  target.replaceChildren();
+  let history=[];
+  try { history=JSON.parse(localStorage.getItem(spAiStorageKey()+":history")||"[]"); } catch(_){}
+  if(!history.length){const empty=document.createElement("div");empty.className="sp-ai-history-empty";empty.textContent="No saved draft checkpoints yet. Save a draft to create the first checkpoint.";target.appendChild(empty);return;}
+  history.forEach((item,index)=>{
+    const row=document.createElement("div");row.className="sp-ai-history-item";
+    const info=document.createElement("div");const title=document.createElement("strong");title.textContent="Draft checkpoint "+(history.length-index);
+    const date=document.createElement("small");date.textContent=new Date(item.savedAt).toLocaleString()+" · "+(item.plan?.appName||"Untitled plan");info.append(title,date);
+    const restore=spAiMakeButton("Restore draft","secondary-btn",()=>spAiRestoreDraftCheckpoint(item.id));row.append(info,restore);target.appendChild(row);
+  });
+}
+function spAiRestoreDraftCheckpoint(id) {
+  if(!confirm("Restore this locally saved draft? Your current unsaved draft will be replaced. Live business data will not change.")) return;
+  try {
+    const history=JSON.parse(localStorage.getItem(spAiStorageKey()+":history")||"[]");
+    const item=history.find(entry=>entry.id===id); if(!item) throw new Error("Draft checkpoint not found.");
+    spAiCurrentPlan=spAiClone(item.plan); spAiAnswers=item.answers&&typeof item.answers==="object"?spAiClone(item.answers):{}; spAiOriginalPlan=item.original?spAiClone(item.original):spAiClone(item.plan); renderShopPilotAppPlan(spAiCurrentPlan); spAiGoStage(2); spAiSaveDraft();
+    setMsg("spAiBuilderMessage","Local draft checkpoint restored. The live application was not changed.");
+  } catch(error) { setMsg("spAiBuilderMessage",error.message||"Could not restore this draft.",true); }
 }
 function spAiMakeButton(label, className, onClick) {
   const button = document.createElement("button");
@@ -3957,21 +4115,57 @@ function spAiRenderEditableList(targetId, key, values) {
   add.append(input, button); target.appendChild(add);
 }
 function spAiRenderQuestions(plan) {
-  const wrap = document.getElementById("spAiBuilderQuestionsWrap");
-  const target = document.getElementById("spAiBuilderQuestions");
-  if (!wrap || !target) return;
+  const wrap=document.getElementById("spAiBuilderQuestionsWrap"), target=document.getElementById("spAiBuilderQuestions");
+  if(!wrap||!target)return;
   target.replaceChildren();
-  const questions = Array.isArray(plan.questions) ? plan.questions : [];
-  wrap.hidden = !questions.length;
-  questions.forEach((question, index) => {
-    const row = document.createElement("label"); row.className = "sp-ai-question-row";
-    const title = document.createElement("span"); title.textContent = question;
-    const input = document.createElement("input"); input.type = "text";
-    input.placeholder = "Type your answer...";
-    input.value = spAiAnswers[question] || "";
-    input.addEventListener("input", () => { spAiAnswers[question] = input.value; spAiSaveIndicator(); });
-    row.append(title, input); target.appendChild(row);
+  const questions=Array.isArray(plan.questions)?plan.questions:[];
+  wrap.hidden=!questions.length;
+  questions.forEach(question=>{
+    const row=document.createElement("label");row.className="sp-ai-question-row";
+    const title=document.createElement("span");title.textContent=question;
+    const lower=question.toLowerCase();let control;
+    const setValue=value=>{spAiAnswers[question]=value;spAiUpdateQuestionProgress();spAiSaveIndicator();};
+    if(/which tasks|all three/.test(lower)){
+      control=document.createElement("div");control.className="sp-ai-choice-group";
+      ["Appointments","Stock tracking","Customer records"].forEach(option=>{
+        const item=document.createElement("label");item.className="sp-ai-choice";
+        const input=document.createElement("input");input.type="checkbox";input.checked=Array.isArray(spAiAnswers[question])&&spAiAnswers[question].includes(option);
+        input.addEventListener("change",()=>{const values=Array.isArray(spAiAnswers[question])?[...spAiAnswers[question]]:[];const next=input.checked?[...new Set([...values,option])]:values.filter(v=>v!==option);setValue(next);});
+        const caption=document.createElement("span");caption.textContent=option;item.append(input,caption);control.appendChild(item);
+      });
+    } else if(/multiple branches|one .*location|separately at each branch/.test(lower)){
+      control=document.createElement("div");control.className="sp-ai-choice-group";
+      ["One location","Multiple locations"].forEach(option=>{
+        const item=document.createElement("label");item.className="sp-ai-choice";
+        const input=document.createElement("input");input.type="radio";input.name="spAiQuestion"+questions.indexOf(question);input.value=option;input.checked=spAiAnswers[question]===option;
+        input.addEventListener("change",()=>setValue(option));
+        const caption=document.createElement("span");caption.textContent=option;item.append(input,caption);control.appendChild(item);
+      });
+    } else if(/should|do you need|need |would you like|require/.test(lower)){
+      control=document.createElement("label");control.className="sp-ai-switch-row";
+      const input=document.createElement("input");input.type="checkbox";input.checked=spAiAnswers[question]==="Yes";
+      input.addEventListener("change",()=>{setValue(input.checked?"Yes":"No");caption.textContent=input.checked?"Yes, include this":"No, not needed";});
+      const caption=document.createElement("span");caption.textContent=input.checked?"Yes, include this":"No, not needed";control.append(input,caption);
+    } else if(/table service|takeaway|delivery|combination/.test(lower)){
+      control=document.createElement("select");
+      ["Select an operating model","Table service","Takeaway","Delivery","Combination"].forEach((v,i)=>{const o=document.createElement("option");o.value=i?v:"";o.textContent=v;control.appendChild(o);});
+    } else {
+      control=document.createElement("input");control.type="text";control.placeholder="Type your answer...";
+    }
+    if((control.tagName==="INPUT"&&control.type==="text")||control.tagName==="SELECT"){
+      control.value=spAiAnswers[question]||"";
+      control.addEventListener("change",()=>setValue(control.value));
+      control.addEventListener("input",()=>setValue(control.value));
+    }
+    row.append(title,control);target.appendChild(row);
   });
+  spAiUpdateQuestionProgress();
+}
+function spAiUpdateQuestionProgress(){
+  const questions=spAiCurrentPlan?.questions||[];
+  const done=questions.filter(q=>String(spAiAnswers[q]||"").trim()).length;
+  const count=document.getElementById("spAiDecisionCount");if(count)count.textContent=done+" / "+questions.length+" COMPLETE";
+  const bar=document.getElementById("spAiQuestionProgressBar");if(bar)bar.style.width=(questions.length?done/questions.length*100:0)+"%";
 }
 function spAiSaveIndicator() {
   const status = document.getElementById("spAiBuilderEditStatus");
@@ -4014,13 +4208,12 @@ function spAiRenderEntities() {
   target.appendChild(addEntity);
 }
 function spAiApplyAnswers() {
-  if (!spAiCurrentPlan) return;
-  const answered = Object.entries(spAiAnswers).filter(([,value]) => String(value).trim());
-  const existing = (spAiCurrentPlan.workflows || []).filter(item => !item.startsWith("Preference — "));
-  spAiCurrentPlan.workflows = [...existing, ...answered.map(([question,answer]) => "Preference — " + question + " Answer: " + answer)];
-  renderShopPilotAppPlan(spAiCurrentPlan);
-  setMsg("spAiBuilderMessage", "Answers added to your plan. Review the updated workflows below.");
-  spAiSaveDraft();
+  if(!spAiCurrentPlan)return;
+  const answered=Object.entries(spAiAnswers).filter(([,value])=>String(value).trim());
+  const existing=(spAiCurrentPlan.workflows||[]).filter(item=>!String(item).startsWith("Preference — "));
+  spAiCurrentPlan.workflows=[...existing,...answered.map(([question,answer])=>"Preference — "+question+" Answer: "+answer)];
+  renderShopPilotAppPlan(spAiCurrentPlan);spAiSaveDraft();
+  setMsg("spAiBuilderMessage","Answers saved and added to this proposal. Continue to preview when ready.");
 }
 function spAiAddChange() {
   const input = document.getElementById("spAiBuilderChangeInput");
@@ -4048,7 +4241,8 @@ function renderShopPilotAppPlan(plan) {
   document.getElementById("spAiBuilderSummary").textContent = typeof plan.summary === "string" ? plan.summary.slice(0,1000) : "";
   list("spAiBuilderModules","modules"); list("spAiBuilderPages","pages"); list("spAiBuilderWorkflows","workflows");
   spAiRenderEntities(); spAiRenderQuestions(spAiCurrentPlan);
-  document.getElementById("spAiBuilderResult").hidden = false;
+  const stageTwo = document.getElementById("spAiStage2");
+  if (stageTwo) stageTwo.hidden = false;
 }
 function buildShopPilotTemplatePlan(promptText) {
   const text = String(promptText || "").toLowerCase();
@@ -4179,7 +4373,7 @@ function buildShopPilotTemplatePlan(promptText) {
 function generateShopPilotAppPlan() {
   const prompt = document.getElementById("spAiBuilderPrompt");
   const button = document.getElementById("spAiBuilderGenerate");
-  const result = document.getElementById("spAiBuilderResult");
+  const result = document.getElementById("spAiStage2");
   const value = prompt ? prompt.value.trim() : "";
 
   if (!value || value.length > 5000) {
@@ -4195,7 +4389,8 @@ function generateShopPilotAppPlan() {
     spAiOriginalPlan = spAiClone(plan);
     spAiAnswers = {};
     renderShopPilotAppPlan(plan);
-    setMsg("spAiBuilderMessage", "Your template-based plan is ready. Review it below; nothing has been changed.");
+    spAiGoStage(2);
+    setMsg("spAiBuilderMessage", "Your template-based blueprint is ready. Configure it next; nothing has been changed.");
   } catch (error) {
     setMsg("spAiBuilderMessage", error.message || "Could not prepare the app plan.", true);
   } finally {
