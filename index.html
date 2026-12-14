@@ -209,7 +209,33 @@
     }
     @keyframes spSplashSpin { to { transform:rotate(360deg); } }
     #spAuthRestoreSplash.sp-hidden { opacity:0; visibility:hidden; pointer-events:none; }
-  </style>
+  
+    /* Workspace personalization showcase */
+    .workspace-showcase{padding:88px 7%;background:radial-gradient(circle at 18% 45%,rgba(0,124,255,.13),transparent 38%),#050d20}
+    .workspace-showcase-inner{max-width:1160px;margin:auto;display:grid;grid-template-columns:1fr 1.05fr;gap:58px;align-items:center}
+    .workspace-copy .showcase-tag{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:1.8px}
+    .workspace-copy h2{font-size:clamp(30px,4vw,43px);line-height:1.14;letter-spacing:-1.4px;margin:15px 0}
+    .workspace-copy p{color:var(--muted);font-size:15px;line-height:1.85;max-width:510px}
+    .workspace-points{display:grid;gap:13px;margin:25px 0}
+    .workspace-point{display:flex;gap:12px;align-items:center;color:#dce8f8;font-size:14px}
+    .workspace-point b{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(0,200,255,.12);color:var(--cyan);flex:0 0 28px}
+    .workspace-preview{padding:17px;border:1px solid #29466f;border-radius:22px;background:linear-gradient(145deg,#101e39,#08142a);box-shadow:0 25px 75px rgba(0,0,0,.3)}
+    .workspace-preview-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 3px 15px;border-bottom:1px solid #263750;color:#dce8f8;font-size:12px;font-weight:700}
+    .workspace-preview-top span:last-child{color:#7f9bbd;font-size:10px;font-weight:500}
+    .workspace-preview-body{display:grid;grid-template-columns:105px 1fr;gap:14px;padding-top:15px}
+    .workspace-preview-side{display:grid;align-content:start;gap:9px}
+    .workspace-preview-side span{padding:9px 8px;border-radius:8px;background:#142846;color:#8fa9ca;font-size:10px}
+    .workspace-preview-side span:first-child{background:#0759b5;color:white}
+    .workspace-preview-main h3{font-size:14px;margin:2px 0 12px}
+    .workspace-preview-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+    .workspace-preview-card{padding:13px;border:1px solid #2b4568;border-radius:11px;background:rgba(5,15,34,.7)}
+    .workspace-preview-card small{display:block;color:#8fa9ca;font-size:9px;margin-bottom:8px}
+    .workspace-preview-card strong{font-size:17px;color:#f8fafc}
+    .workspace-preview-settings{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+    .workspace-preview-settings span{font-size:9px;color:#b8d7f7;padding:7px 9px;border:1px solid #31547d;border-radius:20px;background:rgba(8,124,255,.09)}
+    @media(max-width:850px){.workspace-showcase-inner{grid-template-columns:1fr;gap:34px}.workspace-preview{max-width:620px;width:100%;margin:auto}}
+    @media(max-width:480px){.workspace-showcase{padding:65px 6%}.workspace-preview-body{grid-template-columns:75px 1fr;gap:9px}.workspace-preview-side span{font-size:9px;padding:8px 5px}.workspace-preview-card{padding:10px}.workspace-preview-card strong{font-size:14px}}
+</style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -272,7 +298,7 @@
       <small>MANAGE • GROW • SUCCEED</small>
     </a>
     <nav class="nav-links">
-      <a href="#top" onclick="scrollHome(event)">Home</a><a href="#features" onclick="scrollToSection(event, 'features')">Features</a>
+      <a href="#top" onclick="scrollHome(event)">Home</a><a href="#features" onclick="scrollToSection(event, 'features')">Features</a><a href="#workspace" onclick="scrollToSection(event, 'workspace')">Your Workspace</a>
       <a href="#about" onclick="scrollToSection(event, 'about')">About</a><a href="#contact" onclick="scrollToSection(event, 'contact')">Contact</a>
     </nav>
     <div class="nav-actions">
@@ -307,6 +333,39 @@
         <div class="feature-card"><div class="feature-icon">💳</div><h3>Expense Tracking</h3><p>Keep track of business expenses and costs.</p></div>
         <div class="feature-card"><div class="feature-icon">🔔</div><h3>Smart Alerts</h3><p>Identify products that need restocking.</p></div>
         <div class="feature-card"><div class="feature-icon">📱</div><h3>Easy to Use</h3><p>Manage your shop from your phone or computer.</p></div>
+      </div>
+    </section>
+
+
+    <section class="workspace-showcase" id="workspace">
+      <div class="workspace-showcase-inner">
+        <div class="workspace-copy">
+          <span class="showcase-tag">MAKE SHOPPILOT YOURS</span>
+          <h2>Your workspace.<br><span class="gradient-text">Your way of working.</span></h2>
+          <p>Set up a workspace that fits the way you run your business. Choose your preferred appearance and decide which key summaries you want to see on your dashboard.</p>
+          <div class="workspace-points">
+            <div class="workspace-point"><b>✓</b><span>Choose a dark or light workspace theme.</span></div>
+            <div class="workspace-point"><b>✓</b><span>Pick an accent colour and comfortable spacing.</span></div>
+            <div class="workspace-point"><b>✓</b><span>Show the dashboard summaries that matter to you.</span></div>
+          </div>
+          <button class="btn btn-primary" onclick="openAuth('register')">Create your workspace →</button>
+        </div>
+        <div class="workspace-preview" aria-label="Illustration of a personalized ShopPilot dashboard">
+          <div class="workspace-preview-top"><span>▥ ShopPilot workspace</span><span>PERSONALIZED VIEW</span></div>
+          <div class="workspace-preview-body">
+            <div class="workspace-preview-side"><span>▦ Dashboard</span><span>▤ Products</span><span>↗ Sales</span><span>⚙ Settings</span></div>
+            <div class="workspace-preview-main">
+              <h3>Your business at a glance</h3>
+              <div class="workspace-preview-cards">
+                <div class="workspace-preview-card"><small>SALES REVENUE</small><strong>Overview</strong></div>
+                <div class="workspace-preview-card"><small>GROSS PROFIT</small><strong>Insights</strong></div>
+                <div class="workspace-preview-card"><small>EXPENSES</small><strong>Tracking</strong></div>
+                <div class="workspace-preview-card"><small>PRODUCTS</small><strong>Stock</strong></div>
+              </div>
+              <div class="workspace-preview-settings"><span>Dark theme</span><span>Blue accent</span><span>Custom dashboard</span></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
