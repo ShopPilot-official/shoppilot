@@ -134,6 +134,10 @@ function doPost(e) {
       case "getShopCustomization":
         data = getShopCustomization_(ss);
         break;
+      
+      case "getShopAppConfiguration":
+        data = getShopAppConfiguration_(ss);
+        break;
 
       case "saveShopCustomization":
         message = saveShopCustomization_(ss, body.customization).message;
@@ -1327,6 +1331,67 @@ function saveShopCustomization_(ss,value) {
   const sh=getShopCustomizationSheet_(ss);sh.getRange(2,1,1,2).setValues([["workspace",JSON.stringify(customization)]]);
   return {success:true,message:"Workspace customization saved."};
 }
+ 
+// Read-only manifest of the live ShopPilot release plus the shop's real sheet schema.
+// This is a comparison baseline only; it does not apply a generated blueprint.
+const SP_APP_CONFIGURATION_VERSION = "shoppilot-workspace-2026-12";
+const SP_APP_BASELINE_PAGES = [
+  "Overview", "Products", "Record Sale", "Expenses", "Reports",
+  "Money & Accounts", "Credit Accounts", "Audit & Finance",
+  "Team Access", "Settings"
+];
+const SP_APP_BASELINE_MODULES = [
+  "Dashboard", "Products & Inventory", "Sales & Checkout", "Expenses",
+  "Reports", "Money & Accounts", "Credit Accounts", "Audit & Finance",
+  "Employee Access", "Settings"
+];
+const SP_APP_BASELINE_WORKFLOWS = [
+  "Record sales and update inventory quantities.",
+  "Create and edit product catalogue records.",
+  "Record and report business expenses.",
+  "Review sales, stock and financial reports.",
+  "Record money entries and reconcile account balances.",
+  "Manage customer credit sales and payments.",
+  "Control employee access with role-based permissions.",
+  "Review audit activity and employee performance.",
+  "Save shop settings and workspace appearance preferences."
+];
+function getShopAppConfiguration_(ss) {
+  const excluded = new Set([
+    "app customization", "shop settings", "team members", "audit log",
+    "start here", "dashboard"
+  ]);
+  const dataEntities = ss.getSheets()
+    .filter(sheet => !excluded.has(String(sheet.getName()).trim().toLowerCase()))
+    .map(sheet => {
+      const lastColumn = Math.min(Math.max(sheet.getLastColumn(), 1), 40);
+      const maxRow = Math.min(Math.max(sheet.getLastRow(), 1), 10);
+      let fields = [];
+      if (sheet.getLastRow() > 0 && sheet.getLastColumn() > 0) {
+        const rows = sheet.getRange(1, 1, maxRow, lastColumn).getDisplayValues();
+        let best = [];
+        rows.forEach(row => {
+          const values = row.map(value => String(value || "").trim());
+          const count = values.filter(Boolean).length;
+          if (count >= 2 && count > best.filter(Boolean).length) best = values;
+        });
+        fields = best.filter(Boolean).slice(0, 40);
+      }
+      return { name: sheet.getName(), fields: fields };
+    });
+  return {
+    configuration: {
+      source: "live-workspace",
+      version: SP_APP_CONFIGURATION_VERSION,
+      updatedAt: new Date().toISOString(),
+      pages: SP_APP_BASELINE_PAGES.slice(),
+      modules: SP_APP_BASELINE_MODULES.slice(),
+      dataEntities: dataEntities,
+      workflows: SP_APP_BASELINE_WORKFLOWS.slice()
+    }
+  };
+}
+
 
 function saveShopSettingsForShop_(ss, settings) {
   if (!settings || typeof settings !== "object") throw new Error("Settings information is missing.");
@@ -1688,6 +1753,7 @@ const SP_ACTION_PERMISSION = {
   getReports: "reports.view",
   getShopSettings: "settings.view", saveShopSettings: "settings.update",
   getShopCustomization: "settings.view", saveShopCustomization: "settings.update",
+  getShopAppConfiguration: "settings.view",
   getAccounts: "accounts.view", addMoneyEntry: "accounts.create",
   saveReconciliation: "accounts.reconcile",
   getCreditAccounts: "credits.view",
