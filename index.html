@@ -566,6 +566,7 @@
         ? "Choose your business setup, then create your account."
         : "Sign in to access your business dashboard.";
       document.getElementById("authMessage").textContent = "";
+      if (isRegister) toggleShopPilotOtherBusiness();
     }
 
     function toggleShopPilotOtherBusiness() {
@@ -574,25 +575,25 @@
       const otherInput = document.getElementById("spSignupOtherType");
       if (!businessTypeSelect || !otherWrap || !otherInput) return;
 
-      const isOther = businessTypeSelect.value === "other business";
+      const isOther = businessTypeSelect.value.trim().toLowerCase() === "other business";
       otherWrap.hidden = !isOther;
       otherWrap.style.display = isOther ? "block" : "none";
       otherInput.required = isOther;
       otherInput.disabled = !isOther;
       otherInput.setAttribute("aria-hidden", String(!isOther));
-      otherInput.placeholder = "Name your business type (e.g. hardware store)";
+      otherInput.placeholder = "Type your business (e.g. hardware store, bakery, car wash)";
 
-      if (isOther) {
-        otherInput.focus();
-      } else {
-        otherInput.value = "";
-      }
+      if (!isOther) otherInput.value = "";
     }
 
-    // Also listen directly for selection changes so the field appears reliably.
-    document.getElementById("spSignupBusinessType")?.addEventListener("change", toggleShopPilotOtherBusiness);
+    // One change listener controls the conditional business-type field.
+    document.getElementById("spSignupBusinessType")?.addEventListener("change", () => {
+      toggleShopPilotOtherBusiness();
+      if (document.getElementById("spSignupBusinessType")?.value.trim().toLowerCase() === "other business") {
+        document.getElementById("spSignupOtherType")?.focus();
+      }
+    });
 
-    // Keep the conditional field in sync whenever the signup form is shown.
     toggleShopPilotOtherBusiness();
 
     function continueShopPilotSignup() {
