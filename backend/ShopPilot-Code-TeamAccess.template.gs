@@ -1369,13 +1369,8 @@ function getShopAppConfiguration_(ss) {
       let fields = [];
       if (sheet.getLastRow() > 0 && sheet.getLastColumn() > 0) {
         const rows = sheet.getRange(1, 1, maxRow, lastColumn).getDisplayValues();
-        let best = [];
-        rows.forEach(row => {
-          const values = row.map(value => String(value || "").trim());
-          const count = values.filter(Boolean).length;
-          if (count >= 2 && count > best.filter(Boolean).length) best = values;
-        });
-        fields = best.filter(Boolean).slice(0, 40);
+        const headerRow = rows.find(row => row.map(value => String(value || "").trim()).filter(Boolean).length >= 2) || [];
+        fields = headerRow.map(value => String(value || "").trim()).filter(Boolean).slice(0, 40);
       }
       return { name: sheet.getName(), fields: fields };
     });
