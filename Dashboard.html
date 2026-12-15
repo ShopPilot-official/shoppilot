@@ -1765,7 +1765,7 @@
       <div class="sp-ai-stage-panel" id="spAiStage3" hidden>
         <div class="panel sp-ai-result-panel">
           <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 03 · PREVIEW</span><h3>Review your application blueprint</h3><p class="panel-description">This preview is rendered from your current editable proposal, not a mock-up. Expand each area to inspect its contents.</p></div><span class="sp-ai-plan-status"><span></span> READY FOR REVIEW</span></div>
-          <div class="sp-ai-preview-banner"><div><strong id="spAiPreviewName">Your proposed app</strong><p id="spAiPreviewSummary"></p></div><span class="sp-ai-preview-tag">CONFIGURATION PREVIEW</span></div><p class="sp-ai-diff-note">Proposal view only: the current backend does not provide a live configuration baseline, so additions, modifications and removals cannot yet be verified against an active app.</p>
+          <div class="sp-ai-preview-banner"><div><strong id="spAiPreviewName">Your proposed app</strong><p id="spAiPreviewSummary"></p></div><span class="sp-ai-preview-tag">CONFIGURATION PREVIEW</span></div><p class="sp-ai-diff-note" id="spAiDiffNote" aria-live="polite">The preview will compare this blueprint with your active workspace configuration.</p>
           <div class="sp-ai-preview-grid">
             <details open class="sp-ai-preview-card"><summary><span>▦</span> Pages & navigation <em id="spAiPreviewPageCount">0</em></summary><div id="spAiPreviewPages"></div></details>
             <details open class="sp-ai-preview-card"><summary><span>◈</span> Modules <em id="spAiPreviewModuleCount">0</em></summary><div id="spAiPreviewModules"></div></details>
@@ -2021,7 +2021,7 @@ const SP_DB_VERSION = 1;
 const SP_READ_PATHS = new Set([
   "/dashboard/data", "/dashboard/chart-data", "/products/data",
   "/sales/data", "/expenses/data", "/reports/data",
-  "/settings/data", "/customization/data", "/accounts/data", "/subscription/data",
+  "/settings/data", "/customization/data", "/app/configuration", "/accounts/data", "/subscription/data",
   "/credits/data", "/credits/ledger", "/credits/statement",
   "/audit/data", "/finance/summary", "/finance/employee-performance",
   "/access/profile", "/team/data"
@@ -4022,10 +4022,13 @@ function spAiSaveDraft() {
     setMsg("spAiBuilderMessage", "Could not save this draft in this browser.", true);
   }
 }
-function spAiGoStage(stage) {
+async function spAiGoStage(stage) {
   if (![1,2,3,4].includes(Number(stage))) return;
   if (stage > 1 && !spAiCurrentPlan) { setMsg("spAiBuilderMessage","Generate an app plan before continuing.",true); return; }
-  if (stage >= 3) spAiRenderPreview();
+  if (stage >= 3) {
+    document.querySelectorAll(".sp-ai-stage-panel").forEach(panel => { panel.hidden = panel.id !== "spAiStage" + stage; });
+    await spAiRenderPreview();
+  }
   if (stage === 4) spAiRenderFinalReview();
   document.querySelectorAll(".sp-ai-stage-panel").forEach(panel => { panel.hidden = panel.id !== "spAiStage" + stage; });
   document.querySelectorAll(".sp-ai-stage-tab").forEach(tab => {
@@ -4037,26 +4040,64 @@ function spAiGoStage(stage) {
   });
   window.scrollTo({top:document.getElementById("ai-builder")?.offsetTop || 0,behavior:"smooth"});
 }
-function spAiRenderPreview() {
+function spAiDiffRows(proposed, active, key) {
+  const norm = value => String(value || "").trim().toLowerCase();
+  const activeMap = new Map((active || []).map(item => [norm(typeof item === "string" ? item : item.name), item]));
+  const proposedMap = new Map((proposed || []).map(item => [norm(typeof item === "string" ? item : item.name), item]));
+  const rows = [];
+  proposedMap.forEach((item, id) => {
+    const previous = activeMap.get(id);
+    if (!previous) rows.push({item,status:"Added"});
+    else if (key === "dataEntities") {
+      const before = (previous.fields || []).map(norm).sort().join("|");
+      const after = (item.fields || []).map(norm).sort().join("|");
+      rows.push({item,status:before === after ? "Existing" : "Modified"});
+    } else rows.push({item,status:"Existing"});
+  });
+  activeMap.forEach((item,id) => { if (!proposedMap.has(id)) rows.push({item,status:"Removed"}); });
+  return rows;
+}
+function spAiPutDiffList(targetId, proposed, active, key) {
+  const target=document.getElementById(targetId); if(!target)return;
+  target.replaceChildren();
+  const wrap=document.createElement("div");wrap.className="sp-ai-preview-content";
+  spAiDiffRows(proposed,active,key).forEach(entry=>{
+    const row=document.createElement("div");row.className="sp-ai-preview-item";
+    const label=document.createElement("strong");
+    const item=entry.item;
+    label.textContent=typeof item==="string"?item:item.name;
+    const status=document.createElement("span");status.textContent=entry.status;
+    status.style.cssText="float:right;font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:20px;background:"+(entry.status==="Added"?"rgba(16,185,129,.14)":entry.status==="Removed"?"rgba(239,68,68,.14)":entry.status==="Modified"?"rgba(245,158,11,.14)":"rgba(148,163,184,.12)")+";color:"+(entry.status==="Added"?"#34d399":entry.status==="Removed"?"#f87171":entry.status==="Modified"?"#fbbf24":"#94a3b8");
+    row.append(label,status);
+    if(key==="dataEntities" && Array.isArray(item.fields)){const fields=document.createElement("small");fields.textContent=item.fields.join(" · ")||"No fields defined";row.appendChild(fields);}
+    wrap.appendChild(row);
+  });
+  if(!wrap.children.length){const empty=document.createElement("p");empty.className="sp-ai-history-empty";empty.textContent="No differences.";wrap.appendChild(empty);}
+  target.appendChild(wrap);
+}
+async function spAiRenderPreview() {
   if (!spAiCurrentPlan) return;
-  const plan = spAiCurrentPlan;
-  const putList = (id, items) => {
-    const target = document.getElementById(id); if (!target) return;
-    target.replaceChildren();
-    const wrap = document.createElement("div"); wrap.className = "sp-ai-preview-content";
-    (items || []).forEach(item => { const row = document.createElement("div"); row.className = "sp-ai-preview-item"; row.textContent = String(item); wrap.appendChild(row); });
-    if (!items || !items.length) { const empty = document.createElement("p"); empty.className="sp-ai-history-empty"; empty.textContent="No items proposed."; wrap.appendChild(empty); }
-    target.appendChild(wrap);
-  };
-  document.getElementById("spAiPreviewName").textContent = plan.appName || "Proposed application";
-  document.getElementById("spAiPreviewSummary").textContent = plan.summary || "";
-  const entities = (plan.dataEntities || []).map(entity => ({name:entity.name,fields:Array.isArray(entity.fields)?entity.fields:[]}));
-  const entityTarget = document.getElementById("spAiPreviewEntities");
-  entityTarget.replaceChildren();
-  const entityWrap = document.createElement("div"); entityWrap.className="sp-ai-preview-content";
-  entities.forEach(entity => { const row=document.createElement("div");row.className="sp-ai-preview-item";const name=document.createElement("strong");name.textContent=entity.name;const fields=document.createElement("small");fields.textContent=entity.fields.length?entity.fields.join(" · "):"No fields defined";row.append(name,fields);entityWrap.appendChild(row); });
-  entityTarget.appendChild(entityWrap);
-  putList("spAiPreviewPages",plan.pages); putList("spAiPreviewModules",plan.modules); putList("spAiPreviewWorkflows",plan.workflows);
+  const plan=spAiCurrentPlan;
+  const note=document.getElementById("spAiDiffNote");
+  if(note) note.textContent="Loading the active workspace configuration…";
+  try {
+    const response=await apiCall("/app/configuration");
+    const baseline=response.data?.configuration;
+    if(!baseline || baseline.source!=="live-workspace") throw new Error("The backend returned no active workspace configuration.");
+    spAiPutDiffList("spAiPreviewPages",plan.pages,baseline.pages,"pages");
+    spAiPutDiffList("spAiPreviewModules",plan.modules,baseline.modules,"modules");
+    spAiPutDiffList("spAiPreviewEntities",plan.dataEntities,baseline.dataEntities,"dataEntities");
+    spAiPutDiffList("spAiPreviewWorkflows",plan.workflows,baseline.workflows,"workflows");
+    if(note) note.textContent="Compared with your active ShopPilot workspace · Baseline updated "+(baseline.updatedAt||"recently")+". Added, modified and removed items are labelled below.";
+  } catch(error) {
+    if(note) note.textContent="Could not load the active workspace baseline. "+(error.message||"Please deploy the latest Worker and Apps Script backend, then retry the preview.");
+    ["spAiPreviewPages","spAiPreviewModules","spAiPreviewEntities","spAiPreviewWorkflows"].forEach(id=>{
+      const target=document.getElementById(id);if(target)target.replaceChildren();
+    });
+  }
+  document.getElementById("spAiPreviewName").textContent=plan.appName||"Proposed application";
+  document.getElementById("spAiPreviewSummary").textContent=plan.summary||"";
+  const entities=plan.dataEntities||[];
   document.getElementById("spAiPreviewPageCount").textContent=(plan.pages||[]).length;
   document.getElementById("spAiPreviewModuleCount").textContent=(plan.modules||[]).length;
   document.getElementById("spAiPreviewEntityCount").textContent=entities.length;

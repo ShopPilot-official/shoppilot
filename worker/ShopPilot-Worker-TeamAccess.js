@@ -49,6 +49,7 @@ export default {
       "/settings/save": "saveShopSettings",
       "/customization/data": "getShopCustomization",
       "/customization/save": "saveShopCustomization",
+      "/app/configuration": "getShopAppConfiguration",
       "/accounts/data": "getAccounts",
       "/accounts/entry": "addMoneyEntry",
       "/accounts/reconcile": "saveReconciliation",
