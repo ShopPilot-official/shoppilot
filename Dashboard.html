@@ -1781,8 +1781,9 @@
         <div class="panel sp-ai-result-panel">
           <div class="sp-ai-result-heading"><div><span class="sp-ai-step">STAGE 04 · APPLY</span><h3>Final review & activation</h3><p class="panel-description">Review the requested configuration before any live activation.</p></div><span class="sp-ai-state-pill blocked">NOT APPLIED</span></div>
           <div class="sp-ai-final-review" id="spAiFinalReview"></div>
-          <div class="sp-ai-apply-block"><div class="sp-ai-apply-lock">⌑</div><div><h4>Live application is not connected yet</h4><p>ShopPilot’s current backend does not expose a validated configuration-apply, snapshot or rollback service. Applying this draft would be unsafe, so activation is disabled. No changes have been made.</p><small>Required before activation: owner-only server authorization, schema validation, atomic configuration writes, pre-apply snapshots and rollback support.</small></div><button type="button" class="primary-btn" disabled aria-disabled="true">Apply changes unavailable</button></div>
-          <div class="sp-ai-history-panel"><div class="sp-ai-editor-heading"><div><span class="sp-ai-step">LOCAL DRAFT CHECKPOINTS</span><h3>Draft history</h3><p class="panel-description">Snapshots saved on this browser only. These are not versions of your live application.</p></div><span class="sp-ai-state-pill draft">LOCAL ONLY</span></div><div id="spAiDraftHistory" class="sp-ai-history-list"></div></div>
+          <div class="sp-ai-apply-block"><div class="sp-ai-apply-lock">✓</div><div><h4>Save approved configuration</h4><p>This stores your approved App Studio blueprint as the shop’s active configuration record. It does not execute generated code, create business tables or replace existing ShopPilot features.</p><small>Owner-only · validated structure · version check · server-side backup · restore support.</small></div><button type="button" class="primary-btn" id="spAiApplyButton" onclick="spAiApplyConfiguration()">Save configuration</button></div>
+          <div class="sp-ai-history-panel"><div class="sp-ai-editor-heading"><div><span class="sp-ai-step">SERVER-SAVED VERSIONS</span><h3>Configuration history</h3><p class="panel-description">Backups are stored with your shop and can be restored by the owner.</p></div><button type="button" class="secondary-btn" onclick="spAiLoadConfigurationHistory()">Refresh history</button></div><div id="spAiServerConfigHistory" class="sp-ai-history-list"></div></div>
+          <div class="sp-ai-history-panel"><div class="sp-ai-editor-heading"><div><span class="sp-ai-step">LOCAL DRAFT CHECKPOINTS</span><h3>Browser draft history</h3><p class="panel-description">These are drafts only, separate from saved server configurations.</p></div><span class="sp-ai-state-pill draft">LOCAL ONLY</span></div><div id="spAiDraftHistory" class="sp-ai-history-list"></div></div>
           <div class="sp-ai-stage-actions"><button type="button" class="secondary-btn" onclick="spAiGoStage(3)">← Back to preview</button><button type="button" class="secondary-btn" onclick="spAiGoStage(2)">Edit configuration</button></div>
         </div>
       </div>
@@ -2021,7 +2022,7 @@ const SP_DB_VERSION = 1;
 const SP_READ_PATHS = new Set([
   "/dashboard/data", "/dashboard/chart-data", "/products/data",
   "/sales/data", "/expenses/data", "/reports/data",
-  "/settings/data", "/customization/data", "/app/configuration", "/accounts/data", "/subscription/data",
+  "/settings/data", "/customization/data", "/app/configuration", "/app/configuration/active", "/app/configuration/history", "/accounts/data", "/subscription/data",
   "/credits/data", "/credits/ledger", "/credits/statement",
   "/audit/data", "/finance/summary", "/finance/employee-performance",
   "/access/profile", "/team/data"
@@ -2030,12 +2031,12 @@ const SP_WRITE_PATHS = new Set([
   "/products/add", "/products/edit", "/products/delete",
   "/sales/add", "/sales/edit", "/sales/delete",
   "/expenses/add", "/expenses/edit", "/expenses/delete",
-  "/settings/save", "/customization/save", "/accounts/entry", "/accounts/reconcile",
+  "/settings/save", "/customization/save", "/app/configuration/apply", "/app/configuration/rollback", "/accounts/entry", "/accounts/reconcile",
   "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add"
 ]);
 const SP_NETWORK_ONLY_PATHS = new Set([
-  "/team/presence/ping", "/finance/export", "/credits/customer/add", "/credits/customer/update",
+  "/team/presence/ping", "/finance/export", "/app/configuration/apply", "/app/configuration/rollback", "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add",
   "/team/invite", "/team/permissions/update", "/team/member/status"
 ]);
@@ -4017,6 +4018,7 @@ function spAiSaveDraft() {
     const status = document.getElementById("spAiBuilderEditStatus");
     if (status) status.textContent = "Saved on this browser";
     spAiRenderDraftHistory();
+  spAiLoadConfigurationHistory();
     setMsg("spAiBuilderMessage", "Draft and answers saved on this browser. Your live workspace has not changed.");
   } catch (error) {
     setMsg("spAiBuilderMessage", "Could not save this draft in this browser.", true);
@@ -4102,6 +4104,56 @@ async function spAiRenderPreview() {
   document.getElementById("spAiPreviewModuleCount").textContent=(plan.modules||[]).length;
   document.getElementById("spAiPreviewEntityCount").textContent=entities.length;
   document.getElementById("spAiPreviewWorkflowCount").textContent=(plan.workflows||[]).length;
+}
+
+let spAiActiveConfigRevision = "";
+async function spAiLoadConfigurationHistory() {
+  const target=document.getElementById("spAiServerConfigHistory");
+  if(!target)return;
+  target.textContent="Loading saved configurations…";
+  try {
+    const response=await apiCall("/app/configuration/history");
+    const snapshots=response.data?.snapshots||[];
+    target.replaceChildren();
+    if(!snapshots.length){const empty=document.createElement("p");empty.className="sp-ai-history-empty";empty.textContent="No server backups yet. A backup is created automatically before each replacement or restore.";target.appendChild(empty);return;}
+    snapshots.forEach(snapshot=>{
+      const row=document.createElement("div");row.className="sp-ai-history-item";
+      const info=document.createElement("div");const title=document.createElement("strong");title.textContent=snapshot.configuration?.appName||"Saved configuration";
+      const date=document.createElement("small");date.textContent=new Date(snapshot.createdAt).toLocaleString()+" · "+snapshot.action;info.append(title,date);
+      const restore=spAiMakeButton("Restore version","secondary-btn",()=>spAiRollbackConfiguration(snapshot.id));
+      row.append(info,restore);target.appendChild(row);
+    });
+  } catch(error){target.textContent=error.message||"Could not load configuration history.";}
+}
+async function spAiRollbackConfiguration(snapshotId) {
+  if(!confirm("Restore this saved App Studio configuration? The current saved configuration will first be backed up."))return;
+  try {
+    const result=await apiCall("/app/configuration/rollback",{snapshotId});
+    spAiActiveConfigRevision=result.data?.revision||"";
+    const restored=result.data?.configuration;
+    if(restored){spAiCurrentPlan=spAiClone(restored);renderShopPilotAppPlan(spAiCurrentPlan);spAiRenderFinalReview();}
+    setMsg("spAiBuilderMessage","Configuration restored. A backup of the previous version was also saved.");
+    await spAiLoadConfigurationHistory();
+  } catch(error){setMsg("spAiBuilderMessage",error.message||"Could not restore that configuration.",true);}
+}
+async function spAiApplyConfiguration() {
+  if(!spAiCurrentPlan)return;
+  const button=document.getElementById("spAiApplyButton");
+  if(button)button.disabled=true;
+  try {
+    const active=await apiCall("/app/configuration/active");
+    const activeConfig=active.data||{};
+    spAiActiveConfigRevision=String(activeConfig.revision||"");
+    const plan=spAiClone(spAiCurrentPlan);
+    if(!confirm("Save “"+String(plan.appName||"this app").slice(0,100)+"” as your shop’s active App Studio configuration? A backup will be saved first. This stores the blueprint only; it does not generate executable pages or change business records."))return;
+    const result=await apiCall("/app/configuration/apply",{configuration:plan,expectedRevision:spAiActiveConfigRevision});
+    spAiActiveConfigRevision=result.data?.revision||"";
+    setMsg("spAiBuilderMessage","Configuration saved successfully. Your previous saved version is backed up.");
+    const status=document.querySelector("#spAiStage4 .sp-ai-state-pill");
+    if(status){status.textContent="CONFIGURATION SAVED";status.classList.remove("blocked");status.classList.add("draft");}
+    await spAiLoadConfigurationHistory();
+  } catch(error){setMsg("spAiBuilderMessage",error.message||"Could not save the configuration.",true);}
+  finally{if(button)button.disabled=false;}
 }
 function spAiRenderFinalReview() {
   if (!spAiCurrentPlan) return;

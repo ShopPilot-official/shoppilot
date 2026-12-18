@@ -138,6 +138,23 @@ function doPost(e) {
       case "getShopAppConfiguration":
         data = getShopAppConfiguration_(ss);
         break;
+      case "getActiveShopAppConfiguration":
+        data = getActiveShopAppConfiguration_(ss);
+        break;
+
+      case "getShopAppConfigurationHistory":
+        data = getShopAppConfigurationHistory_(ss);
+        break;
+
+      case "applyShopAppConfiguration":
+        data = applyShopAppConfiguration_(context, body.configuration, body.expectedRevision);
+        message = "The approved App Studio configuration was saved.";
+        break;
+
+      case "rollbackShopAppConfiguration":
+        data = rollbackShopAppConfiguration_(context, body.snapshotId);
+        message = "The selected App Studio configuration was restored.";
+        break;
 
       case "saveShopCustomization":
         message = saveShopCustomization_(ss, body.customization).message;
@@ -291,7 +308,7 @@ function doPost(e) {
       "addExpense", "editExpense", "deleteExpense",
       "addMoneyEntry", "saveReconciliation",
       "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",
-      "saveShopCustomization",
+      "saveShopCustomization", "applyShopAppConfiguration", "rollbackShopAppConfiguration",
       "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
     ];
     if (auditedActions.includes(body.action)) {
@@ -1374,19 +1391,179 @@ function getShopAppConfiguration_(ss) {
       }
       return { name: sheet.getName(), fields: fields };
     });
+  const active = spReadActiveAppConfig_(ss);
+  const baseline = active.configuration || {
+    appName: "ShopPilot",
+    summary: "Current ShopPilot workspace",
+    pages: SP_APP_BASELINE_PAGES.slice(),
+    modules: SP_APP_BASELINE_MODULES.slice(),
+    dataEntities: dataEntities,
+    workflows: SP_APP_BASELINE_WORKFLOWS.slice()
+  };
   return {
     configuration: {
       source: "live-workspace",
-      version: SP_APP_CONFIGURATION_VERSION,
-      updatedAt: new Date().toISOString(),
-      pages: SP_APP_BASELINE_PAGES.slice(),
-      modules: SP_APP_BASELINE_MODULES.slice(),
-      dataEntities: dataEntities,
-      workflows: SP_APP_BASELINE_WORKFLOWS.slice()
+      version: active.revision || SP_APP_CONFIGURATION_VERSION,
+      updatedAt: active.configuration ? (active.savedAt || new Date().toISOString()) : new Date().toISOString(),
+      pages: baseline.pages || [],
+      modules: baseline.modules || [],
+      dataEntities: baseline.dataEntities || dataEntities,
+      workflows: baseline.workflows || []
     }
   };
 }
 
+
+
+/* ============================================================
+   APP STUDIO CONFIGURATION STORE
+   Stores declarative blueprints only. It never executes code,
+   changes core business sheets, or changes existing workflows.
+   ============================================================ */
+const SP_APP_CONFIG_SHEET = "App Studio Config";
+const SP_APP_HISTORY_SHEET = "App Studio History";
+const SP_APP_CONFIG_HEADERS = ["Key", "Value"];
+const SP_APP_HISTORY_HEADERS = ["Snapshot ID", "Created At", "Actor UID", "Actor Email", "Action", "Configuration JSON"];
+
+function spAppConfigSheet_(ss) {
+  let sh = ss.getSheetByName(SP_APP_CONFIG_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(SP_APP_CONFIG_SHEET);
+    sh.getRange(1, 1, 1, SP_APP_CONFIG_HEADERS.length).setValues([SP_APP_CONFIG_HEADERS]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function spAppHistorySheet_(ss) {
+  let sh = ss.getSheetByName(SP_APP_HISTORY_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(SP_APP_HISTORY_SHEET);
+    sh.getRange(1, 1, 1, SP_APP_HISTORY_HEADERS.length).setValues([SP_APP_HISTORY_HEADERS]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function spValidateAppConfiguration_(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("App configuration is invalid.");
+  const clean = (value, label, max) => {
+    const text = String(value == null ? "" : value).trim();
+    if (!text || text.length > max) throw new Error(label + " is required and must be under " + max + " characters.");
+    return text;
+  };
+  const list = (value, label, maxItems, maxLength) => {
+    if (!Array.isArray(value) || value.length > maxItems) throw new Error(label + " must be a list of up to " + maxItems + " items.");
+    const seen = new Set();
+    return value.map(item => {
+      const name = clean(typeof item === "string" ? item : item && item.name, label + " item", maxLength);
+      const key = name.toLowerCase();
+      if (seen.has(key)) throw new Error(label + " contains duplicate items.");
+      seen.add(key);
+      return name;
+    });
+  };
+  const pages = list(input.pages, "Pages", 40, 80);
+  const modules = list(input.modules, "Modules", 40, 80);
+  if (!Array.isArray(input.dataEntities) || input.dataEntities.length > 40) throw new Error("Data entities must contain up to 40 items.");
+  const entityNames = new Set();
+  const dataEntities = input.dataEntities.map(entity => {
+    if (!entity || typeof entity !== "object" || Array.isArray(entity)) throw new Error("A data entity is invalid.");
+    const name = clean(entity.name, "Entity name", 80);
+    if (entityNames.has(name.toLowerCase())) throw new Error("Data entities contain duplicate names.");
+    entityNames.add(name.toLowerCase());
+    const fields = list(entity.fields || [], "Entity fields", 40, 80);
+    return { name: name, fields: fields };
+  });
+  const workflows = list(input.workflows, "Workflows", 80, 500);
+  const config = {
+    schemaVersion: 1,
+    appName: clean(input.appName, "Application name", 100),
+    summary: String(input.summary || "").trim().slice(0, 1000),
+    pages: pages,
+    modules: modules,
+    dataEntities: dataEntities,
+    workflows: workflows
+  };
+  if (JSON.stringify(config).length > 90000) throw new Error("This configuration is too large to save.");
+  return config;
+}
+function spReadActiveAppConfig_(ss) {
+  const sh = spAppConfigSheet_(ss);
+  const raw = sh.getLastRow() >= 2 ? String(sh.getRange(2, 2).getValue() || "") : "";
+  if (!raw) return { configuration: null, revision: "" };
+  let saved;
+  try { saved = JSON.parse(raw); } catch (_) { throw new Error("The saved App Studio configuration is unreadable. No changes were made."); }
+  return { configuration: saved.configuration || null, revision: String(saved.revision || "") };
+}
+function getActiveShopAppConfiguration_(ss) {
+  const active = spReadActiveAppConfig_(ss);
+  return { activeConfiguration: active.configuration, revision: active.revision };
+}
+function getShopAppConfigurationHistory_(ss) {
+  const sh = spAppHistorySheet_(ss);
+  const last = sh.getLastRow();
+  if (last < 2) return { snapshots: [] };
+  const start = Math.max(2, last - 19);
+  const rows = sh.getRange(start, 1, last - start + 1, SP_APP_HISTORY_HEADERS.length).getValues().reverse();
+  return { snapshots: rows.map(row => ({
+    id: String(row[0]), createdAt: row[1] instanceof Date ? row[1].toISOString() : String(row[1]),
+    action: String(row[4] || ""), configuration: (() => { try { const c = JSON.parse(String(row[5] || "{}")); return { appName: String(c.appName || "Saved app") }; } catch (_) { return { appName: "Saved app" }; } })()
+  })) };
+}
+function spSaveAppConfigSnapshot_(ss, context, action, configuration) {
+  if (!configuration) return "";
+  const sh = spAppHistorySheet_(ss);
+  const id = Utilities.getUuid();
+  sh.appendRow([id, new Date(), context.uid, context.email, action, JSON.stringify(configuration)]);
+  const excess = sh.getLastRow() - 101;
+  if (excess > 0) sh.deleteRows(2, excess);
+  return id;
+}
+function applyShopAppConfiguration_(context, input, expectedRevision) {
+  if (!context || context.role !== "owner") throw new Error("Only the shop owner can save an App Studio configuration.");
+  const configuration = spValidateAppConfiguration_(input);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const current = spReadActiveAppConfig_(context.ss);
+    if (String(expectedRevision || "") !== current.revision) throw new Error("The active configuration changed since this preview. Reload the preview before saving.");
+    const snapshotId = spSaveAppConfigSnapshot_(context.ss, context, "before-apply", current.configuration);
+    const revision = Utilities.getUuid();
+    const record = { revision: revision, savedAt: new Date().toISOString(), savedBy: context.email, configuration: configuration };
+    const sh = spAppConfigSheet_(context.ss);
+    sh.getRange(2, 1, 1, 2).setValues([["active", JSON.stringify(record)]]);
+    SpreadsheetApp.flush();
+    return { revision: revision, snapshotId: snapshotId, savedAt: record.savedAt, configuration: configuration };
+  } finally {
+    lock.releaseLock();
+  }
+}
+function rollbackShopAppConfiguration_(context, snapshotId) {
+  if (!context || context.role !== "owner") throw new Error("Only the shop owner can restore an App Studio configuration.");
+  const id = String(snapshotId || "").trim();
+  if (!id || id.length > 80) throw new Error("A valid snapshot is required.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const history = spAppHistorySheet_(context.ss);
+    const last = history.getLastRow();
+    if (last < 2) throw new Error("No saved configuration snapshots were found.");
+    const rows = history.getRange(2, 1, last - 1, SP_APP_HISTORY_HEADERS.length).getValues();
+    const selected = rows.find(row => String(row[0]) === id);
+    if (!selected) throw new Error("The selected snapshot was not found.");
+    let restored;
+    try { restored = spValidateAppConfiguration_(JSON.parse(String(selected[5] || "{}"))); }
+    catch (_) { throw new Error("The selected snapshot is invalid and cannot be restored."); }
+    const current = spReadActiveAppConfig_(context.ss);
+    const safetySnapshotId = spSaveAppConfigSnapshot_(context.ss, context, "before-rollback", current.configuration);
+    const revision = Utilities.getUuid();
+    const record = { revision: revision, savedAt: new Date().toISOString(), savedBy: context.email, configuration: restored };
+    spAppConfigSheet_(context.ss).getRange(2, 1, 1, 2).setValues([["active", JSON.stringify(record)]]);
+    SpreadsheetApp.flush();
+    return { revision: revision, safetySnapshotId: safetySnapshotId, configuration: restored };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function saveShopSettingsForShop_(ss, settings) {
   if (!settings || typeof settings !== "object") throw new Error("Settings information is missing.");
