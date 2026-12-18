@@ -1391,15 +1391,24 @@ function getShopAppConfiguration_(ss) {
       }
       return { name: sheet.getName(), fields: fields };
     });
+  const active = spReadActiveAppConfig_(ss);
+  const baseline = active.configuration || {
+    appName: "ShopPilot",
+    summary: "Current ShopPilot workspace",
+    pages: SP_APP_BASELINE_PAGES.slice(),
+    modules: SP_APP_BASELINE_MODULES.slice(),
+    dataEntities: dataEntities,
+    workflows: SP_APP_BASELINE_WORKFLOWS.slice()
+  };
   return {
     configuration: {
       source: "live-workspace",
-      version: SP_APP_CONFIGURATION_VERSION,
-      updatedAt: new Date().toISOString(),
-      pages: SP_APP_BASELINE_PAGES.slice(),
-      modules: SP_APP_BASELINE_MODULES.slice(),
-      dataEntities: dataEntities,
-      workflows: SP_APP_BASELINE_WORKFLOWS.slice()
+      version: active.revision || SP_APP_CONFIGURATION_VERSION,
+      updatedAt: active.configuration ? (active.savedAt || new Date().toISOString()) : new Date().toISOString(),
+      pages: baseline.pages || [],
+      modules: baseline.modules || [],
+      dataEntities: baseline.dataEntities || dataEntities,
+      workflows: baseline.workflows || []
     }
   };
 }
