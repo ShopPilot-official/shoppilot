@@ -739,6 +739,20 @@
     .sp-ai-float{position:absolute;padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);font-size:10px;font-weight:700;box-shadow:0 5px 18px rgba(0,0,0,.12)}.sp-ai-float-one{top:8px;right:4px}.sp-ai-float-two{bottom:12px;right:12px}.sp-ai-float-three{bottom:19px;left:0}
     .sp-ai-builder-input-panel,.sp-ai-result-panel{padding:24px}.sp-ai-section-heading,.sp-ai-result-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}.sp-ai-section-heading h3,.sp-ai-result-heading h3{margin:6px 0}.sp-ai-free-tag{padding:6px 9px;border:1px solid rgba(34,197,94,.25);border-radius:999px;color:#22c55e;font-size:9px;font-weight:800;letter-spacing:1px;white-space:nowrap}
     .sp-ai-input-meta{display:flex;justify-content:space-between;gap:12px;margin-top:8px}.sp-ai-hint{color:var(--muted);font-size:11px}.sp-ai-examples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}.sp-ai-examples-label{margin-right:3px;font-size:9px;color:var(--muted)}
+    .sp-ai-advanced-settings{margin-top:20px;border:1px solid var(--border);border-radius:13px;background:color-mix(in srgb,var(--card) 72%,transparent);overflow:hidden}
+    .sp-ai-advanced-settings>summary{display:flex;align-items:center;gap:11px;padding:14px 16px;cursor:pointer;list-style:none;user-select:none}
+    .sp-ai-advanced-settings>summary::-webkit-details-marker{display:none}
+    .sp-ai-advanced-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(56,189,248,.12);color:#38bdf8;font-size:16px}
+    .sp-ai-advanced-settings>summary strong{display:block;font-size:12px;color:var(--text)}
+    .sp-ai-advanced-settings>summary small{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:400}
+    .sp-ai-advanced-chevron{margin-left:auto;color:var(--muted);font-size:18px;transition:transform .2s}
+    .sp-ai-advanced-settings[open] .sp-ai-advanced-chevron{transform:rotate(180deg)}
+    .sp-ai-advanced-content{padding:0 16px 16px;border-top:1px solid var(--border)}
+    .sp-ai-advanced-content>label{display:block;margin-top:15px;color:var(--text);font-size:11px;font-weight:700}
+    .sp-ai-advanced-content>label span{color:var(--muted);font-weight:400}
+    .sp-ai-advanced-content textarea{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);font:inherit;font-size:12px;resize:vertical;line-height:1.6}
+    .sp-ai-advanced-content textarea:focus{outline:2px solid rgba(56,189,248,.3);border-color:#38bdf8}
+
     .sp-ai-example{padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:border-color .18s,transform .18s}.sp-ai-example:hover{border-color:#38bdf8;transform:translateY(-1px)}
     .sp-ai-generate-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;padding-top:17px;border-top:1px solid var(--border)}.sp-ai-privacy-note{color:var(--muted);font-size:11px}.sp-ai-privacy-note span{color:#22c55e;font-weight:800;margin-right:5px}.sp-ai-generate-btn{min-width:190px;display:flex;justify-content:center;align-items:center;gap:12px}.sp-ai-generate-btn span{font-size:17px}
     .sp-ai-result-panel{margin-top:20px}.sp-ai-result-heading{padding-bottom:18px;border-bottom:1px solid var(--border)}.sp-ai-result-heading h3{font-size:23px;letter-spacing:-.5px}.sp-ai-plan-status{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(34,197,94,.22);border-radius:999px;color:#22c55e;font-size:9px;font-weight:800;white-space:nowrap}
@@ -1726,14 +1740,21 @@
           <div class="sp-ai-section-heading"><div><span class="sp-ai-step">STAGE 01 · DESCRIBE</span><h3>What should your business app do?</h3><p class="panel-description">Describe the business, the people using it and the work you want to manage.</p></div><span class="sp-ai-free-tag">FREE PLANNER</span></div>
           <label for="spAiBuilderPrompt">Your app brief</label>
           <textarea id="spAiBuilderPrompt" maxlength="5000" rows="7" placeholder="Example: Build a supermarket management app with barcode scanning, supplier management, stock control, employee access, expenses and profit reports." style="display:block;width:100%;margin-top:9px;padding:17px;border:1px solid var(--border);border-radius:13px;background:var(--input);color:var(--text);font:inherit;resize:vertical;line-height:1.7;"></textarea>
-          <div class="sp-ai-input-meta"><span class="panel-description" id="spAiBuilderCount" style="margin:0;">0 / 5000 characters</span><span class="sp-ai-hint">Specific details produce a more useful starting blueprint.</span></div>
-          <div class="sp-ai-examples"><span class="sp-ai-examples-label">START WITH AN EXAMPLE</span>
-            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a supermarket management app with barcode scanning, supplier management, stock control, staff access and profit reports.')">🛒 Supermarket</button>
-            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a restaurant management app with menu management, table orders, kitchen status, ingredient stock and daily sales reports.')">🍽️ Restaurant</button>
-            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a retail shop app with product inventory, checkout, supplier purchases, expenses and employee permissions.')">🏪 Retail</button>
-            <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a salon booking app with appointments, customer records, services, staff schedules and payments.')">✂️ Salon</button>
-          </div>
-          <div class="sp-ai-generate-row"><span class="sp-ai-privacy-note"><span>✓</span> Generating a plan does not change your live ShopPilot workspace.</span><button type="button" class="primary-btn sp-ai-generate-btn" id="spAiBuilderGenerate" onclick="generateShopPilotAppPlan()" style="margin-top:0;">Generate app plan <span>→</span></button></div>
+          <div class="sp-ai-input-meta"><span class="panel-description" id="spAiBuilderCount" style="margin:0;">0 / 5000 characters</span><span class="sp-ai-hint">Just describe what you need. ShopPilot will organise the starting blueprint.</span></div>
+          <details class="sp-ai-advanced-settings" id="spAiAdvancedSettings">
+            <summary><span class="sp-ai-advanced-icon">⚙</span><span><strong>Advanced settings</strong><small>Optional examples and extra instructions</small></span><span class="sp-ai-advanced-chevron">⌄</span></summary>
+            <div class="sp-ai-advanced-content">
+              <label for="spAiAdvancedRequirements">Additional instructions <span>(optional)</span></label>
+              <textarea id="spAiAdvancedRequirements" rows="3" maxlength="2000" placeholder="Add any specific pages, features, rules or staff permissions you want included."></textarea>
+              <div class="sp-ai-examples"><span class="sp-ai-examples-label">QUICK START</span>
+                <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a supermarket management app with barcode scanning, supplier management, stock control, staff access and profit reports.')">🛒 Supermarket</button>
+                <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a restaurant management app with menu management, table orders, kitchen status, ingredient stock and daily sales reports.')">🍽️ Restaurant</button>
+                <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a rental property management app with properties, units, tenants, rent collection, arrears, maintenance and income reports.')">🏠 Rentals</button>
+                <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a salon booking app with appointments, customer records, services, staff schedules and payments.')">✂️ Salon</button>
+              </div>
+            </div>
+          </details>
+          <div class="sp-ai-generate-row"><span class="sp-ai-privacy-note"><span>✓</span> Your existing workspace stays unchanged until you approve a configuration.</span><button type="button" class="primary-btn sp-ai-generate-btn" id="spAiBuilderGenerate" onclick="generateShopPilotAppPlan()" style="margin-top:0;">Build my app <span>→</span></button></div>
           <p id="spAiBuilderMessage" class="status-msg" aria-live="polite"></p>
         </div>
       </div>
@@ -4472,10 +4493,12 @@ function generateShopPilotAppPlan() {
   const prompt = document.getElementById("spAiBuilderPrompt");
   const button = document.getElementById("spAiBuilderGenerate");
   const result = document.getElementById("spAiStage2");
-  const value = prompt ? prompt.value.trim() : "";
+  const baseValue = prompt ? prompt.value.trim() : "";
+  const extraValue = document.getElementById("spAiAdvancedRequirements")?.value.trim() || "";
+  const value = [baseValue, extraValue ? "Additional owner instructions: " + extraValue : ""].filter(Boolean).join("\n\n");
 
-  if (!value || value.length > 5000) {
-    setMsg("spAiBuilderMessage", "Describe your app in 1–5000 characters.", true);
+  if (!baseValue || value.length > 7000) {
+    setMsg("spAiBuilderMessage", "Describe the app in the main box. Keep the combined description under 7,000 characters.", true);
     return;
   }
 
