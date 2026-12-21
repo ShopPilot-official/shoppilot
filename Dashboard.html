@@ -752,6 +752,20 @@
     .sp-ai-advanced-content>label span{color:var(--muted);font-weight:400}
     .sp-ai-advanced-content textarea{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);font:inherit;font-size:12px;resize:vertical;line-height:1.6}
     .sp-ai-advanced-content textarea:focus{outline:2px solid rgba(56,189,248,.3);border-color:#38bdf8}
+    .sp-ai-developer-settings{margin-top:17px;border:1px solid rgba(139,92,246,.28);border-radius:12px;background:color-mix(in srgb,var(--purple) 5%,var(--panel));overflow:hidden}
+    .sp-ai-developer-settings>summary{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;list-style:none}
+    .sp-ai-developer-settings>summary::-webkit-details-marker{display:none}
+    .sp-ai-developer-settings>summary strong{display:block;color:var(--text);font-size:11px}
+    .sp-ai-developer-settings>summary small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+    .sp-ai-developer-icon{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:rgba(139,92,246,.16);color:#a78bfa;font-size:17px;font-weight:800}
+    .sp-ai-developer-settings[open]>.sp-ai-developer-content{display:block}
+    .sp-ai-developer-content{display:none;padding:0 13px 14px;border-top:1px solid rgba(139,92,246,.18)}
+    .sp-ai-developer-content>label{display:block;margin-top:14px;color:var(--text);font-size:11px;font-weight:700}
+    .sp-ai-developer-content>label span{color:var(--muted);font-weight:400}
+    .sp-ai-developer-content textarea{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}
+    .sp-ai-developer-content textarea:focus{outline:2px solid rgba(139,92,246,.25);border-color:var(--purple)}
+    .sp-ai-developer-warning{margin-top:13px;padding:10px 11px;border-radius:9px;background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.2);color:var(--muted);font-size:10px;line-height:1.55}
+    .sp-ai-developer-note{margin-top:9px;color:var(--muted);font-size:10px;line-height:1.5}
 
     .sp-ai-example{padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:border-color .18s,transform .18s}.sp-ai-example:hover{border-color:#38bdf8;transform:translateY(-1px)}
     .sp-ai-generate-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;padding-top:17px;border-top:1px solid var(--border)}.sp-ai-privacy-note{color:var(--muted);font-size:11px}.sp-ai-privacy-note span{color:#22c55e;font-weight:800;margin-right:5px}.sp-ai-generate-btn{min-width:190px;display:flex;justify-content:center;align-items:center;gap:12px}.sp-ai-generate-btn span{font-size:17px}
@@ -1752,6 +1766,19 @@
                 <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a rental property management app with properties, units, tenants, rent collection, arrears, maintenance and income reports.')">🏠 Rentals</button>
                 <button type="button" class="sp-ai-example" onclick="useShopPilotAiExample('Build a salon booking app with appointments, customer records, services, staff schedules and payments.')">✂️ Salon</button>
               </div>
+              <details class="sp-ai-developer-settings" id="spAiDeveloperSettings">
+                <summary><span class="sp-ai-developer-icon">⌘</span><span><strong>Advanced Developer Mode</strong><small>For technical configuration and custom system design</small></span><span class="sp-ai-advanced-chevron">⌄</span></summary>
+                <div class="sp-ai-developer-content">
+                  <div class="sp-ai-developer-warning">Developer settings are treated as configuration instructions only. ShopPilot will not execute pasted code or expose server credentials.</div>
+                  <label for="spAiDeveloperSchema">Data schema / JSON configuration <span>(optional)</span></label>
+                  <textarea id="spAiDeveloperSchema" rows="5" maxlength="12000" spellcheck="false" placeholder='{&#10;  "entities": [&#10;    { "name": "Bookings", "fields": ["bookingId", "customer", "date", "status"] }&#10;  ]&#10;}'></textarea>
+                  <label for="spAiDeveloperLogic">Business logic and workflow rules <span>(describe rules, do not paste executable code)</span></label>
+                  <textarea id="spAiDeveloperLogic" rows="3" maxlength="4000" placeholder="Example: When a booking is confirmed, reserve the selected time slot and notify the assigned employee."></textarea>
+                  <label for="spAiDeveloperIntegrations">API / integration requirements <span>(never include API keys or passwords)</span></label>
+                  <textarea id="spAiDeveloperIntegrations" rows="3" maxlength="3000" placeholder="Describe the service, purpose and data to exchange. Example: Connect a future SMS provider for booking reminders."></textarea>
+                  <p class="sp-ai-developer-note">Configuration is validated and reviewed in the blueprint before anything can be applied.</p>
+                </div>
+              </details>
             </div>
           </details>
           <div class="sp-ai-generate-row"><span class="sp-ai-privacy-note"><span>✓</span> Your existing workspace stays unchanged until you approve a configuration.</span><button type="button" class="primary-btn sp-ai-generate-btn" id="spAiBuilderGenerate" onclick="generateShopPilotAppPlan()" style="margin-top:0;">Build my app <span>→</span></button></div>
@@ -4495,10 +4522,35 @@ function generateShopPilotAppPlan() {
   const result = document.getElementById("spAiStage2");
   const baseValue = prompt ? prompt.value.trim() : "";
   const extraValue = document.getElementById("spAiAdvancedRequirements")?.value.trim() || "";
-  const value = [baseValue, extraValue ? "Additional owner instructions: " + extraValue : ""].filter(Boolean).join("\n\n");
+  const schemaValue = document.getElementById("spAiDeveloperSchema")?.value.trim() || "";
+  const logicValue = document.getElementById("spAiDeveloperLogic")?.value.trim() || "";
+  const integrationsValue = document.getElementById("spAiDeveloperIntegrations")?.value.trim() || "";
+  let parsedSchema = null;
+  if (schemaValue) {
+    try {
+      parsedSchema = JSON.parse(schemaValue);
+      if (!parsedSchema || typeof parsedSchema !== "object" || Array.isArray(parsedSchema)) throw new Error("The root value must be a JSON object.");
+      const blockedKeys = /^(script|javascript|eval|function|sourceCode|serverCode)$/i;
+      const inspect = value => {
+        if (Array.isArray(value)) return value.some(inspect);
+        if (value && typeof value === "object") return Object.entries(value).some(([key, item]) => blockedKeys.test(key) || inspect(item));
+        return false;
+      };
+      if (inspect(parsedSchema)) throw new Error("Executable code fields are not supported. Use declarative data and workflow settings.");
+    } catch (error) {
+      setMsg("spAiBuilderMessage", "Developer JSON is invalid: " + error.message, true);
+      return;
+    }
+  }
+  const developerValue = [
+    parsedSchema ? "Developer data configuration (validated JSON; declarative only): " + JSON.stringify(parsedSchema) : "",
+    logicValue ? "Developer business logic requirements (descriptive rules only): " + logicValue : "",
+    integrationsValue ? "Developer integration requirements (no credentials supplied): " + integrationsValue : ""
+  ].filter(Boolean).join("\n\n");
+  const value = [baseValue, extraValue ? "Additional owner instructions: " + extraValue : "", developerValue].filter(Boolean).join("\n\n");
 
-  if (!baseValue || value.length > 7000) {
-    setMsg("spAiBuilderMessage", "Describe the app in the main box. Keep the combined description under 7,000 characters.", true);
+  if (!baseValue || value.length > 22000) {
+    setMsg("spAiBuilderMessage", "Describe the app in the main box. Keep all combined instructions under 22,000 characters.", true);
     return;
   }
 
