@@ -4389,6 +4389,37 @@ function buildShopPilotTemplatePlan(promptText) {
   let workflows = [...common.workflows];
   const questions = [];
 
+  // Build a clean rental-specific blueprint instead of starting from retail defaults.
+  if (has("rental", "landlord", "property management", "property owner", "tenants", "rent collection")) {
+    return {
+      appName: "Rental Property Management System",
+      summary: "A property management workspace for properties, units, tenants, leases, rent collection, maintenance and financial reporting.",
+      modules: ["Dashboard", "Property & Building Management", "Unit Management", "Tenant Management", "Lease Management", "Rent Collection", "Deposits", "Expenses", "Maintenance", "Financial Reports", "Employee Access"],
+      pages: ["Overview", "Properties", "Units", "Tenants", "Leases", "Rent Payments", "Deposits", "Expenses", "Maintenance Requests", "Reports", "Team & Permissions", "Settings"],
+      dataEntities: [
+        { name: "Properties", fields: ["Property ID", "Name", "Address", "Property Type", "Status"] },
+        { name: "Units", fields: ["Unit ID", "Property ID", "Unit Number", "Bedrooms", "Monthly Rent", "Occupancy Status"] },
+        { name: "Tenants", fields: ["Tenant ID", "Full Name", "Phone", "Email", "Emergency Contact", "Status"] },
+        { name: "Leases", fields: ["Lease ID", "Tenant ID", "Unit ID", "Start Date", "End Date", "Rent Amount", "Deposit Amount", "Status"] },
+        { name: "Rent Payments", fields: ["Payment ID", "Lease ID", "Tenant ID", "Amount Due", "Amount Paid", "Payment Date", "Payment Method", "Reference", "Balance", "Status"] },
+        { name: "Deposits", fields: ["Deposit ID", "Lease ID", "Tenant ID", "Amount", "Date Received", "Refund Status"] },
+        { name: "Expenses", fields: ["Expense ID", "Property ID", "Date", "Category", "Description", "Amount", "Recorded By"] },
+        { name: "Maintenance Requests", fields: ["Request ID", "Property ID", "Unit ID", "Tenant ID", "Issue", "Priority", "Status", "Date Reported", "Date Completed"] },
+        { name: "Employees", fields: ["Employee ID", "Name", "Role", "Status", "Permissions"] }
+      ],
+      workflows: [
+        "Create properties and their rental units, then set each unit's rent and occupancy status.",
+        "Assign tenants to available units and maintain lease start dates, end dates and deposit records.",
+        "Record full or partial rent payments and automatically calculate outstanding balances.",
+        "Track overdue rent and show arrears by tenant, unit and property.",
+        "Record property expenses and maintenance requests and track their progress.",
+        "Summarise rent collected, outstanding rent, expenses, net income and occupancy.",
+        "Restrict employee access according to owner-assigned permissions."
+      ],
+      questions: []
+    };
+  }
+
   if (has("supermarket", "grocery", "groceries", "mini mart", "minimart", "grocery store")) {
     appName = "Supermarket Management App";
     summary = "A supermarket workspace covering checkout, stock control, suppliers, staff and financial reporting.";
