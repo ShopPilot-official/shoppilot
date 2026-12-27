@@ -315,7 +315,7 @@ function doPost(e) {
       "addMoneyEntry", "saveReconciliation",
       "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",
       "saveShopCustomization", "applyShopAppConfiguration", "rollbackShopAppConfiguration",
-      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
+      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment", "postJournalEntry"
     ];
     if (auditedActions.includes(body.action)) {
       try {
