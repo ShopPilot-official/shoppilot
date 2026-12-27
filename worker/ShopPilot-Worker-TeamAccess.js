@@ -79,6 +79,8 @@ export default {
       // Audit & Finance
       "/audit/data": "getAuditTrail",
       "/finance/summary": "getFinanceSummary",
+      "/finance/balance-sheet": "getBalanceSheet",
+      "/finance/journal-entry": "postJournalEntry",
       "/finance/export": "exportFinanceReport",
       "/finance/employee-performance": "getEmployeePerformance"
     };

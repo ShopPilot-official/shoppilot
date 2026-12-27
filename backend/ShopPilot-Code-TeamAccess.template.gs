@@ -249,6 +249,12 @@ function doPost(e) {
       case "getFinanceSummary":
         data = getFinanceSummary_(context, body);
         break;
+      case "getBalanceSheet":
+        data = getBalanceSheet_(context, body);
+        break;
+      case "postJournalEntry":
+        message = postJournalEntry_(context, body).message;
+        break;
 
       case "exportFinanceReport":
         data = exportFinanceReport_(context, body);
@@ -309,7 +315,7 @@ function doPost(e) {
       "addMoneyEntry", "saveReconciliation",
       "inviteTeamMember", "updateTeamPermissions", "updateTeamMemberStatus",
       "saveShopCustomization", "applyShopAppConfiguration", "rollbackShopAppConfiguration",
-      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment"
+      "addCreditCustomer", "updateCreditCustomer", "addCreditSale", "addCreditPayment", "postJournalEntry"
     ];
     if (auditedActions.includes(body.action)) {
       try {
@@ -2580,6 +2586,102 @@ function spWithinRange_(value, range) {
   const d = value instanceof Date ? value : new Date(value);
   if (isNaN(d.getTime())) return false;
   return (!range.from || d >= range.from) && (!range.to || d <= range.to);
+}
+
+const SP_COA_SHEET = "Accounting Chart";
+const SP_JOURNAL_SHEET = "Accounting Journal";
+const SP_COA_HEADERS = ["Code", "Account Name", "Type", "Normal Balance", "Active", "Created At"];
+const SP_JOURNAL_HEADERS = ["Entry ID", "Date", "Description", "Reference", "Debit Account", "Credit Account", "Amount", "Created By", "Created At"];
+
+function spAccountingSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function spEnsureAccountingChart_(ss) {
+  const sh = spAccountingSheet_(ss, SP_COA_SHEET, SP_COA_HEADERS);
+  if (sh.getLastRow() < 2) {
+    const now = new Date();
+    const rows = [
+      ["1000","Cash","Asset","DEBIT",true,now],
+      ["1010","M-Pesa","Asset","DEBIT",true,now],
+      ["1020","Bank","Asset","DEBIT",true,now],
+      ["1100","Accounts Receivable","Asset","DEBIT",true,now],
+      ["1200","Inventory","Asset","DEBIT",true,now],
+      ["1500","Property & Equipment","Asset","DEBIT",true,now],
+      ["2000","Accounts Payable","Liability","CREDIT",true,now],
+      ["2100","Customer Deposits Held","Liability","CREDIT",true,now],
+      ["3000","Owner Capital","Equity","CREDIT",true,now],
+      ["3100","Retained Earnings","Equity","CREDIT",true,now]
+    ];
+    sh.getRange(2,1,rows.length,SP_COA_HEADERS.length).setValues(rows);
+  }
+  return sh;
+}
+
+function getBalanceSheet_(context, body) {
+  const ss = context.ss;
+  const chart = spEnsureAccountingChart_(ss);
+  const journal = spAccountingSheet_(ss, SP_JOURNAL_SHEET, SP_JOURNAL_HEADERS);
+  const accounts = chart.getLastRow() < 2 ? [] : chart.getRange(2,1,chart.getLastRow()-1,SP_COA_HEADERS.length).getValues()
+    .filter(r => r[0] && r[4] !== false)
+    .map(r => ({code:String(r[0]),name:String(r[1]),type:String(r[2]),normal:String(r[3]).toUpperCase()}));
+  const byCode = Object.fromEntries(accounts.map(a => [a.code,{...a,debits:0,credits:0,balance:0}]));
+  if (journal.getLastRow() >= 2) {
+    journal.getRange(2,1,journal.getLastRow()-1,SP_JOURNAL_HEADERS.length).getValues().forEach(r => {
+      if (!r[0]) return;
+      const date = r[1] instanceof Date ? r[1] : new Date(r[1]);
+      if (body && body.asOf && !isNaN(date.getTime()) && date > new Date(String(body.asOf)+"T23:59:59")) return;
+      const debit = byCode[String(r[4])], credit = byCode[String(r[5])], amount = Number(r[6]) || 0;
+      if (debit) debit.debits += amount;
+      if (credit) credit.credits += amount;
+    });
+  }
+  Object.values(byCode).forEach(a => a.balance = money_(a.normal === "DEBIT" ? a.debits-a.credits : a.credits-a.debits));
+  const group = type => Object.values(byCode).filter(a => a.type === type).map(a => ({code:a.code,name:a.name,balance:a.balance})).filter(a => Math.abs(a.balance) >= 0.005);
+  const assets = group("Asset"), liabilities = group("Liability"), equity = group("Equity");
+  const total = rows => money_(rows.reduce((n,a)=>n+a.balance,0));
+  const totalAssets = total(assets), totalLiabilities = total(liabilities), totalEquity = total(equity);
+  return {
+    asOf: body && body.asOf || Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyy-MM-dd"),
+    assets, liabilities, equity,
+    totalAssets, totalLiabilities, totalEquity,
+    totalLiabilitiesAndEquity: money_(totalLiabilities+totalEquity),
+    difference: money_(totalAssets-totalLiabilities-totalEquity),
+    balanced: Math.abs(totalAssets-totalLiabilities-totalEquity) < 0.01,
+    accounts: accounts.map(a=>({code:a.code,name:a.name,type:a.type,normalBalance:a.normal})),
+    note: "This statement currently reflects entries posted to the ShopPilot double-entry journal only. Existing sales, expenses, inventory and credit records are not yet automatically posted to this ledger."
+  };
+}
+
+function postJournalEntry_(context, body) {
+  if (!context || context.role !== "owner") throw new Error("Only the shop owner can post accounting journal entries.");
+  const debitCode = cleanText_(body.debitAccount,"debit account",20);
+  const creditCode = cleanText_(body.creditAccount,"credit account",20);
+  if (debitCode === creditCode) throw new Error("Debit and credit accounts must be different.");
+  const amount = validNumber_(body.amount,"amount",0.01);
+  const description = cleanText_(body.description,"description",200);
+  const dateText = String(body.date || "").trim();
+  const date = dateText ? new Date(dateText+"T12:00:00") : new Date();
+  if (isNaN(date.getTime())) throw new Error("Enter a valid journal date.");
+  const chart = spEnsureAccountingChart_(context.ss);
+  const rows = chart.getLastRow() < 2 ? [] : chart.getRange(2,1,chart.getLastRow()-1,SP_COA_HEADERS.length).getValues();
+  const active = new Set(rows.filter(r=>r[4]!==false).map(r=>String(r[0])));
+  if (!active.has(debitCode) || !active.has(creditCode)) throw new Error("Select two active accounts from the chart of accounts.");
+  const journal = spAccountingSheet_(context.ss,SP_JOURNAL_SHEET,SP_JOURNAL_HEADERS);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const id = Utilities.getUuid();
+    journal.appendRow([id,date,description,String(body.reference||"").trim().slice(0,80),debitCode,creditCode,money_(amount),context.email,new Date()]);
+    SpreadsheetApp.flush();
+    return {success:true,message:"Balanced journal entry posted.",entryId:id};
+  } finally { lock.releaseLock(); }
 }
 
 function getFinanceSummary_(context, body) {

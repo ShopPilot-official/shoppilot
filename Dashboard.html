@@ -1426,6 +1426,40 @@
         <p>Track recorded Cash, M-Pesa, Bank, and Other balances & reconcile your till.</p>
       </div>
 
+      <div class="panel" id="spBalanceSheetPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div><h3>Balance Sheet</h3><p class="panel-description">Assets, liabilities and owner's equity from posted double-entry journal entries.</p></div>
+          <div><label for="spBalanceSheetDate">As at</label><input id="spBalanceSheetDate" type="date" onchange="loadBalanceSheet()"></div>
+        </div>
+        <div class="metrics" style="margin-top:12px">
+          <div class="metric green"><div class="metric-top">Total Assets</div><div class="metric-value" id="spBsAssets">—</div></div>
+          <div class="metric"><div class="metric-top">Total Liabilities</div><div class="metric-value" id="spBsLiabilities">—</div></div>
+          <div class="metric"><div class="metric-top">Owner's Equity</div><div class="metric-value" id="spBsEquity">—</div></div>
+        </div>
+        <div id="spBsStatus" class="panel-description" style="margin:10px 0"></div>
+        <div class="form-grid">
+          <div><h4>Assets</h4><div id="spBsAssetRows">Loading…</div><strong>Total assets: <span id="spBsAssetsTotal">—</span></strong></div>
+          <div><h4>Liabilities & Equity</h4><div id="spBsLiabilityRows">Loading…</div><div id="spBsEquityRows"></div><strong>Total liabilities & equity: <span id="spBsLeTotal">—</span></strong></div>
+        </div>
+        <p id="spBsNote" class="panel-description" style="margin-top:12px"></p>
+      </div>
+      <div class="panel" id="spJournalEntryPanel">
+        <h3>Post a balanced journal entry</h3>
+        <p class="panel-description">Each entry debits one account and credits another for the same amount. Owner-only.</p>
+        <form onsubmit="postShopPilotJournalEntry(event)">
+          <div class="form-grid">
+            <div><label for="spJournalDate">Date</label><input id="spJournalDate" type="date" required></div>
+            <div><label for="spJournalDescription">Description</label><input id="spJournalDescription" maxlength="200" required placeholder="e.g. Opening cash contribution"></div>
+            <div><label for="spJournalDebit">Debit account</label><select id="spJournalDebit" required><option value="">Loading accounts…</option></select></div>
+            <div><label for="spJournalCredit">Credit account</label><select id="spJournalCredit" required><option value="">Loading accounts…</option></select></div>
+            <div><label for="spJournalAmount">Amount</label><input id="spJournalAmount" type="number" min="0.01" step="0.01" required></div>
+            <div><label for="spJournalReference">Reference (optional)</label><input id="spJournalReference" maxlength="80"></div>
+          </div>
+          <button class="primary-btn" type="submit">Post journal entry</button>
+          <p id="spJournalMessage" class="status-msg"></p>
+        </form>
+      </div>
+
 
       <div class="panel">
         <h3>Channel Breakdown & Live Reconciliation</h3>
@@ -3580,9 +3614,61 @@ async function loadAccounts() {
       const entries = Array.isArray(d.entries) ? d.entries : [];
       entriesBody.innerHTML = entries.length ? entries.map(entry => `<tr><td>${entry.date ? escapeHtml(new Date(entry.date).toLocaleDateString()) : "—"}</td><td><span class="badge ${entry.direction === "IN" ? "green" : "red"}">${entry.direction === "IN" ? "Money In" : "Money Out"}</span></td><td>${escapeHtml(entry.category || "")}</td><td>${escapeHtml(entry.description || "")}</td><td>${escapeHtml(entry.paymentMethod || "")}</td><td><strong>${fmtMoney(entry.amount)}</strong></td><td>${escapeHtml(entry.transactionCode || "—")}</td></tr>`).join("") : '<tr><td colspan="7">No manual money entries recorded yet.</td></tr>';
     }
+    await loadBalanceSheet();
   } catch (e) {
     if (tbody) tbody.innerHTML = '<tr><td colspan="8">Could not load accounts data.</td></tr>';
   }
+}
+
+async function loadBalanceSheet() {
+  const status = document.getElementById("spBsStatus");
+  try {
+    const asOf = document.getElementById("spBalanceSheetDate")?.value || "";
+    const response = await apiCall("/finance/balance-sheet", { asOf });
+    const d = response.data || {};
+    const money = value => fmtMoney(Number(value || 0));
+    const render = rows => rows?.length ? '<table class="products-table"><tbody>' + rows.map(a => '<tr><td>' + escapeHtml(a.code + " · " + a.name) + '</td><td style="text-align:right"><strong>' + money(a.balance) + '</strong></td></tr>').join("") + '</tbody></table>' : '<p class="panel-description">No posted balances.</p>';
+    document.getElementById("spBsAssets").textContent = money(d.totalAssets);
+    document.getElementById("spBsLiabilities").textContent = money(d.totalLiabilities);
+    document.getElementById("spBsEquity").textContent = money(d.totalEquity);
+    document.getElementById("spBsAssetsTotal").textContent = money(d.totalAssets);
+    document.getElementById("spBsLeTotal").textContent = money(d.totalLiabilitiesAndEquity);
+    document.getElementById("spBsAssetRows").innerHTML = render(d.assets);
+    document.getElementById("spBsLiabilityRows").innerHTML = render(d.liabilities);
+    document.getElementById("spBsEquityRows").innerHTML = render(d.equity);
+    status.textContent = d.balanced ? "Balanced: Assets equal Liabilities + Equity." : "Out of balance by " + money(d.difference) + ". Review opening balances and journal entries.";
+    status.style.color = d.balanced ? "var(--green)" : "var(--red)";
+    document.getElementById("spBsNote").textContent = d.note || "";
+    ["spJournalDebit","spJournalCredit"].forEach(id => {
+      const select = document.getElementById(id);
+      if (!select) return;
+      const previous = select.value;
+      select.innerHTML = '<option value="">Choose account</option>' + (d.accounts || []).map(a => '<option value="' + escapeHtml(a.code) + '">' + escapeHtml(a.code + " · " + a.name + " (" + a.type + ")") + '</option>').join("");
+      if (previous) select.value = previous;
+    });
+  } catch (error) {
+    if (status) { status.textContent = error.message || "Could not load balance sheet."; status.style.color = "var(--red)"; }
+  }
+}
+
+async function postShopPilotJournalEntry(event) {
+  event.preventDefault();
+  const payload = {
+    date: document.getElementById("spJournalDate")?.value || "",
+    description: document.getElementById("spJournalDescription")?.value.trim() || "",
+    debitAccount: document.getElementById("spJournalDebit")?.value || "",
+    creditAccount: document.getElementById("spJournalCredit")?.value || "",
+    amount: document.getElementById("spJournalAmount")?.value || "",
+    reference: document.getElementById("spJournalReference")?.value.trim() || ""
+  };
+  try {
+    const result = await apiCall("/finance/journal-entry", payload);
+    setMsg("spJournalMessage", result.message || "Journal entry posted.");
+    document.getElementById("spJournalDescription").value = "";
+    document.getElementById("spJournalAmount").value = "";
+    document.getElementById("spJournalReference").value = "";
+    await loadBalanceSheet();
+  } catch (error) { setMsg("spJournalMessage", error.message || "Could not post journal entry.", true); }
 }
 
 async function saveMoneyEntry() {
