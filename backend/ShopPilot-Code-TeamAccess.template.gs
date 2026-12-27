@@ -2624,15 +2624,106 @@ function spEnsureAccountingChart_(ss) {
   return sh;
 }
 
+function spEnsureAccountingAccount_(ss, code, name, type, normal) {
+  const sh = spEnsureAccountingChart_(ss);
+  const rows = sh.getLastRow() < 2 ? [] : sh.getRange(2,1,sh.getLastRow()-1,SP_COA_HEADERS.length).getValues();
+  if (!rows.some(r => String(r[0]) === String(code))) {
+    sh.appendRow([String(code),name,type,normal,true,new Date()]);
+  }
+}
+
+function spPaymentAccountCode_(method) {
+  const m = String(method || "").trim().toLowerCase();
+  if (m === "cash") return "1000";
+  if (m === "m-pesa" || m === "mpesa") return "1010";
+  if (m === "bank") return "1020";
+  return "1000";
+}
+
+/*
+ * Rebuild the generated source journal from authoritative ShopPilot records.
+ * It is intentionally separate from the owner's manual journal so each refresh
+ * is idempotent and edits/deletes automatically replace prior generated lines.
+ */
+function spRebuildOperationalJournal_(ss) {
+  const sh = spAccountingSheet_(ss,"Accounting Auto Journal",SP_JOURNAL_HEADERS);
+  const rows = [];
+  const add = (date,description,reference,debit,credit,amount) => {
+    const n = money_(Number(amount)||0);
+    if (n < 0.005) return;
+    rows.push([Utilities.getUuid(),date || new Date(),description,String(reference||"").slice(0,80),debit,credit,n,"ShopPilot system",new Date()]);
+  };
+  spEnsureAccountingAccount_(ss,"4000","Sales Revenue","Income","CREDIT");
+  spEnsureAccountingAccount_(ss,"5000","Cost of Goods Sold","Expense","DEBIT");
+  spEnsureAccountingAccount_(ss,"6000","Operating Expenses","Expense","DEBIT");
+  spEnsureAccountingAccount_(ss,"4100","Other Income","Income","CREDIT");
+
+  const sales = getSheet_(ss,SHEET_NAMES.SALES).getRange("A5:O504").getValues();
+  let cumulativeCogs = 0;
+  sales.forEach((r,i) => {
+    if (!r[0] || !r[1]) return;
+    const date = r[0], ref = "SALE-ROW-" + (i + CONFIG.FIRST_ROW);
+    const total = money_(Number(r[5])||0), paid = Math.min(total,Math.max(0,Number(r[9])||0));
+    const outstanding = money_(Math.max(0,total-paid));
+    const method = spPaymentAccountCode_(r[8]);
+    if (paid > 0) add(date,"Sale receipt",ref,method,"4000",paid);
+    if (outstanding > 0) add(date,"Unpaid sale / receivable",ref,"1100","4000",outstanding);
+    const cogs = money_((Number(r[6])||0)*(Number(r[3])||0));
+    if (cogs > 0) {
+      cumulativeCogs = money_(cumulativeCogs+cogs);
+      add(date,"Cost of goods sold",ref,"5000","1200",cogs);
+    }
+  });
+  // Reconstruct the opening inventory basis from current on-hand stock plus
+  // the recorded cost of units already sold. This keeps inventory from going
+  // negative while clearly exposing the need for a proper purchase ledger.
+  const productRows = getSheet_(ss,SHEET_NAMES.PRODUCTS).getRange("A5:J504").getValues();
+  const currentInventory = money_(productRows.reduce((sum,r) =>
+    sum + Math.max(0,Number(r[8])||0)*Math.max(0,Number(r[3])||0),0));
+  const inventoryBasis = money_(currentInventory+cumulativeCogs);
+  if (inventoryBasis > 0) add(new Date(0),"Opening inventory basis","SYSTEM:OPENING-INVENTORY","1200","3000",inventoryBasis);
+
+  const expenses = getSheet_(ss,SHEET_NAMES.EXPENSES).getRange("A5:E504").getValues();
+  expenses.forEach((r,i) => {
+    if (!r[0] || !r[2]) return;
+    add(r[0],String(r[1]||"Operating expense")+": "+String(r[2]||""),"EXP-ROW-"+(i+CONFIG.FIRST_ROW),"6000",spPaymentAccountCode_(r[4]),r[3]);
+  });
+
+  const moneySheet = getOrCreateMoneyLedger_(ss);
+  if (moneySheet.getLastRow() >= 2) {
+    moneySheet.getRange(2,1,moneySheet.getLastRow()-1,8).getValues().forEach((r,i) => {
+      if (!r[0] || !(Number(r[4]) > 0)) return;
+      const direction = String(r[1]||"").toUpperCase();
+      const method = spPaymentAccountCode_(r[5]);
+      const marker = String(r[6]||"");
+      const ref = marker || "MONEY-ROW-"+(i+2);
+      if (marker.indexOf("SPCREDIT:") === 0) {
+        add(r[0],"Customer credit repayment",ref,method,"1100",r[4]);
+      } else if (direction === "IN") {
+        add(r[0],String(r[2]||"Other income")+": "+String(r[3]||""),ref,method,"4100",r[4]);
+      } else if (direction === "OUT") {
+        add(r[0],String(r[2]||"Money spent")+": "+String(r[3]||""),ref,"6000",method,r[4]);
+      }
+    });
+  }
+
+  if (sh.getLastRow() > 1) sh.getRange(2,1,sh.getLastRow()-1,SP_JOURNAL_HEADERS.length).clearContent();
+  if (rows.length) sh.getRange(2,1,rows.length,SP_JOURNAL_HEADERS.length).setValues(rows);
+  return rows.length;
+}
+
 function getBalanceSheet_(context, body) {
   const ss = context.ss;
   const chart = spEnsureAccountingChart_(ss);
-  const journal = spAccountingSheet_(ss, SP_JOURNAL_SHEET, SP_JOURNAL_HEADERS);
+  spRebuildOperationalJournal_(ss);
+  const manual = spAccountingSheet_(ss,SP_JOURNAL_SHEET,SP_JOURNAL_HEADERS);
+  const automatic = spAccountingSheet_(ss,"Accounting Auto Journal",SP_JOURNAL_HEADERS);
   const accounts = chart.getLastRow() < 2 ? [] : chart.getRange(2,1,chart.getLastRow()-1,SP_COA_HEADERS.length).getValues()
     .filter(r => r[0] && r[4] !== false)
     .map(r => ({code:String(r[0]),name:String(r[1]),type:String(r[2]),normal:String(r[3]).toUpperCase()}));
   const byCode = Object.fromEntries(accounts.map(a => [a.code,{...a,debits:0,credits:0,balance:0}]));
-  if (journal.getLastRow() >= 2) {
+  [manual,automatic].forEach(journal => {
+    if (journal.getLastRow() < 2) return;
     journal.getRange(2,1,journal.getLastRow()-1,SP_JOURNAL_HEADERS.length).getValues().forEach(r => {
       if (!r[0]) return;
       const date = r[1] instanceof Date ? r[1] : new Date(r[1]);
@@ -2641,21 +2732,27 @@ function getBalanceSheet_(context, body) {
       if (debit) debit.debits += amount;
       if (credit) credit.credits += amount;
     });
-  }
+  });
   Object.values(byCode).forEach(a => a.balance = money_(a.normal === "DEBIT" ? a.debits-a.credits : a.credits-a.debits));
   const group = type => Object.values(byCode).filter(a => a.type === type).map(a => ({code:a.code,name:a.name,balance:a.balance})).filter(a => Math.abs(a.balance) >= 0.005);
   const assets = group("Asset"), liabilities = group("Liability"), equity = group("Equity");
+  const income = group("Income"), expenses = group("Expense");
   const total = rows => money_(rows.reduce((n,a)=>n+a.balance,0));
-  const totalAssets = total(assets), totalLiabilities = total(liabilities), totalEquity = total(equity);
+  const netIncome = money_(total(income)-total(expenses));
+  const totalAssets = total(assets), totalLiabilities = total(liabilities);
+  const totalEquity = money_(total(equity)+netIncome);
+  const equityWithEarnings = equity.slice();
+  if (Math.abs(netIncome) >= 0.005) equityWithEarnings.push({code:"CURRENT-PERIOD",name:"Current period earnings",balance:netIncome});
   return {
     asOf: body && body.asOf || Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyy-MM-dd"),
-    assets, liabilities, equity,
+    assets, liabilities, equity:equityWithEarnings,
     totalAssets, totalLiabilities, totalEquity,
     totalLiabilitiesAndEquity: money_(totalLiabilities+totalEquity),
     difference: money_(totalAssets-totalLiabilities-totalEquity),
     balanced: Math.abs(totalAssets-totalLiabilities-totalEquity) < 0.01,
     accounts: accounts.map(a=>({code:a.code,name:a.name,type:a.type,normalBalance:a.normal})),
-    note: "This statement currently reflects entries posted to the ShopPilot double-entry journal only. Existing sales, expenses, inventory and credit records are not yet automatically posted to this ledger."
+    generatedEntries: automatic.getLastRow() > 1 ? automatic.getLastRow()-1 : 0,
+    note: "Includes recorded sales, unpaid sales, cost of goods sold, recorded expenses, credit repayments and manual money-ledger entries. Opening inventory is estimated from current on-hand quantities and recorded unit costs plus recorded COGS; enter supplier purchases and opening cash/bank balances for a fully reconciled statement."
   };
 }
 
