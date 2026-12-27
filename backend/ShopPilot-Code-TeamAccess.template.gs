@@ -2659,6 +2659,7 @@ function spRebuildOperationalJournal_(ss) {
   spEnsureAccountingAccount_(ss,"4100","Other Income","Income","CREDIT");
 
   const sales = getSheet_(ss,SHEET_NAMES.SALES).getRange("A5:O504").getValues();
+  let cumulativeCogs = 0;
   sales.forEach((r,i) => {
     if (!r[0] || !r[1]) return;
     const date = r[0], ref = "SALE-ROW-" + (i + CONFIG.FIRST_ROW);
@@ -2668,8 +2669,19 @@ function spRebuildOperationalJournal_(ss) {
     if (paid > 0) add(date,"Sale receipt",ref,method,"4000",paid);
     if (outstanding > 0) add(date,"Unpaid sale / receivable",ref,"1100","4000",outstanding);
     const cogs = money_((Number(r[6])||0)*(Number(r[3])||0));
-    if (cogs > 0) add(date,"Cost of goods sold",ref,"5000","1200",cogs);
+    if (cogs > 0) {
+      cumulativeCogs = money_(cumulativeCogs+cogs);
+      add(date,"Cost of goods sold",ref,"5000","1200",cogs);
+    }
   });
+  // Reconstruct the opening inventory basis from current on-hand stock plus
+  // the recorded cost of units already sold. This keeps inventory from going
+  // negative while clearly exposing the need for a proper purchase ledger.
+  const productRows = getSheet_(ss,SHEET_NAMES.PRODUCTS).getRange("A5:J504").getValues();
+  const currentInventory = money_(productRows.reduce((sum,r) =>
+    sum + Math.max(0,Number(r[8])||0)*Math.max(0,Number(r[3])||0),0));
+  const inventoryBasis = money_(currentInventory+cumulativeCogs);
+  if (inventoryBasis > 0) add(new Date(0),"Opening inventory basis","SYSTEM:OPENING-INVENTORY","1200","3000",inventoryBasis);
 
   const expenses = getSheet_(ss,SHEET_NAMES.EXPENSES).getRange("A5:E504").getValues();
   expenses.forEach((r,i) => {
@@ -2740,7 +2752,7 @@ function getBalanceSheet_(context, body) {
     balanced: Math.abs(totalAssets-totalLiabilities-totalEquity) < 0.01,
     accounts: accounts.map(a=>({code:a.code,name:a.name,type:a.type,normalBalance:a.normal})),
     generatedEntries: automatic.getLastRow() > 1 ? automatic.getLastRow()-1 : 0,
-    note: "Includes recorded sales, unpaid sales, cost of goods sold, recorded expenses, credit repayments and manual money-ledger entries. Inventory reflects sale cost movements from the ledger; enter opening balances and supplier purchases for a complete statement."
+    note: "Includes recorded sales, unpaid sales, cost of goods sold, recorded expenses, credit repayments and manual money-ledger entries. Opening inventory is estimated from current on-hand quantities and recorded unit costs plus recorded COGS; enter supplier purchases and opening cash/bank balances for a fully reconciled statement."
   };
 }
 
