@@ -2079,7 +2079,7 @@ const SP_READ_PATHS = new Set([
   "/sales/data", "/expenses/data", "/reports/data",
   "/settings/data", "/customization/data", "/app/configuration", "/app/configuration/active", "/app/configuration/history", "/accounts/data", "/subscription/data",
   "/credits/data", "/credits/ledger", "/credits/statement",
-  "/audit/data", "/finance/summary", "/finance/employee-performance",
+  "/audit/data", "/finance/summary", "/finance/balance-sheet", "/finance/employee-performance",
   "/access/profile", "/team/data"
 ]);
 const SP_WRITE_PATHS = new Set([
@@ -2088,10 +2088,10 @@ const SP_WRITE_PATHS = new Set([
   "/expenses/add", "/expenses/edit", "/expenses/delete",
   "/settings/save", "/customization/save", "/app/configuration/apply", "/app/configuration/rollback", "/accounts/entry", "/accounts/reconcile",
   "/credits/customer/add", "/credits/customer/update",
-  "/credits/sale/add", "/credits/payment/add"
+  "/credits/sale/add", "/credits/payment/add", "/finance/journal-entry"
 ]);
 const SP_NETWORK_ONLY_PATHS = new Set([
-  "/team/presence/ping", "/finance/export", "/app/configuration/apply", "/app/configuration/rollback", "/credits/customer/add", "/credits/customer/update",
+  "/team/presence/ping", "/finance/export", "/finance/journal-entry", "/app/configuration/apply", "/app/configuration/rollback", "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add",
   "/team/invite", "/team/permissions/update", "/team/member/status"
 ]);
