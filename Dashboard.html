@@ -1014,6 +1014,42 @@ button:not(:disabled):active{transform:translateY(1px) scale(.99)}
 @media(max-width:520px){.main{padding-left:11px;padding-right:11px}.topbar{padding-bottom:13px}.page-title{font-size:19px}.top-right{gap:7px}.top-right button{font-size:11px}.panel{padding:15px}.welcome-banner{padding:16px}.metrics{gap:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto} .page-section.active{animation:none!important} .metric,.nav-item,.panel,.sp-copilot-prompt{transition:none!important}}
 
+
+/* Keep the AI launcher clear of the fixed Install ShopPilot control. */
+#spGlobalAiLauncher{
+  right:24px!important;
+  bottom:104px!important;
+  z-index:10020;
+}
+#spGlobalAiLauncher .sp-ai-launcher-label{
+  opacity:0;
+  transform:translateX(5px);
+  pointer-events:none;
+  transition:opacity .16s ease,transform .16s ease;
+}
+#spGlobalAiLauncher:hover .sp-ai-launcher-label,
+#spGlobalAiLauncher:focus-visible .sp-ai-launcher-label{
+  opacity:1;
+  transform:translateX(0);
+}
+#ai-copilot .sp-copilot-messages{
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  line-height:1.65;
+  scrollbar-width:thin;
+}
+#ai-copilot .sp-copilot-messages pre,
+#ai-copilot .sp-copilot-messages code{
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+@media(max-width:650px){
+  #spGlobalAiLauncher{right:16px!important;bottom:94px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #spGlobalAiLauncher .sp-ai-launcher-label{transition:none}
+}
+
 </style>
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
