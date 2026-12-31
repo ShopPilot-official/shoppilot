@@ -5424,56 +5424,58 @@ function spCopilotHideThinking() {
 }
 function spCopilotFormatAnswer(message) {
   if (message === null || message === undefined) return "No answer was returned.";
-
-  // AI responses may arrive as objects, JSON strings, or JSON encoded inside another JSON string.
   let parsed = message;
-  for (let depth = 0; depth < 3 && typeof parsed === "string"; depth++) {
-    let raw = parsed.trim()
+  let rawForFallback = "";
+
+  for (let depth = 0; depth < 4 && typeof parsed === "string"; depth++) {
+    const raw = parsed.trim()
       .replace(/^\`{3}(?:json)?\s*/i, "")
       .replace(/\s*\`{3}$/i, "");
+    rawForFallback = raw;
     try {
       const next = JSON.parse(raw);
       if (next === parsed) break;
       parsed = next;
-      continue;
     } catch (_) {
-      const firstObject = raw.indexOf("{");
-      const lastObject = raw.lastIndexOf("}");
-      const firstArray = raw.indexOf("[");
-      const lastArray = raw.lastIndexOf("]");
+      const firstObject = raw.indexOf("{"), lastObject = raw.lastIndexOf("}");
+      const firstArray = raw.indexOf("["), lastArray = raw.lastIndexOf("]");
       let fragment = "";
-      if (firstObject >= 0 && lastObject > firstObject &&
-          (firstArray < 0 || firstObject < firstArray)) fragment = raw.slice(firstObject, lastObject + 1);
+      if (firstObject >= 0 && lastObject > firstObject) fragment = raw.slice(firstObject, lastObject + 1);
       else if (firstArray >= 0 && lastArray > firstArray) fragment = raw.slice(firstArray, lastArray + 1);
       if (fragment) {
         try { parsed = JSON.parse(fragment); continue; } catch (_) {}
+      }
+      // A model can truncate JSON near its output limit. Convert the usable fields
+      // instead of showing the malformed JSON source to the customer.
+      if (/^\s*[\[{]/.test(raw) || /"(?:success|data|products|sales|expenses|customerName|amountPaid)"\s*:/.test(raw)) {
+        const readable = spCopilotFormatLooseJson(raw);
+        if (readable) return readable;
       }
       return raw;
     }
   }
 
-  if (typeof parsed === "string") return parsed;
+  if (typeof parsed === "string") {
+    const raw = parsed.trim();
+    if (/^\s*[\[{]/.test(raw)) return spCopilotFormatLooseJson(raw) || raw;
+    return raw;
+  }
   if (!parsed || typeof parsed !== "object") return String(parsed);
   if (typeof parsed.answer === "string") return spCopilotFormatAnswer(parsed.answer);
   if (typeof parsed.message === "string" && Object.keys(parsed).length <= 4) return spCopilotFormatAnswer(parsed.message);
 
-  // Unwrap API envelopes while preserving the actual business records.
   while (parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
          parsed.data && typeof parsed.data === "object" &&
-         Object.keys(parsed).every(key => ["success","data","message","status"].includes(key))) {
-    parsed = parsed.data;
-  }
-  const cleanKey = key => String(key)
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
-    .replace(/^\w/, c => c.toUpperCase());
+         Object.keys(parsed).every(key => ["success","data","message","status"].includes(key))) parsed = parsed.data;
+
+  const cleanKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
   const moneyKey = /revenue|sales|expense|profit|amount|balance|cash|asset|liabilit|equity|credit|payment|price|cost/i;
   const skip = new Set(["success","rowNumber","idToken","requestId","saleId","productId"]);
   const lines = [];
   const addValue = (key, value, indent) => {
+    if (value === "" || value === null || value === undefined) return;
     const formatted = typeof value === "number" && moneyKey.test(key)
-      ? "KSh " + value.toLocaleString("en-KE", {maximumFractionDigits:2})
-      : String(value);
+      ? "KSh " + value.toLocaleString("en-KE", {maximumFractionDigits:2}) : String(value);
     lines.push(indent + cleanKey(key) + ": " + formatted);
   };
   const walk = (value, label, depth) => {
@@ -5506,6 +5508,27 @@ function spCopilotFormatAnswer(message) {
   };
   walk(parsed, "", 0);
   return lines.length ? lines.join("\n") : "No readable business details were returned.";
+}
+
+function spCopilotFormatLooseJson(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  const cleanKey = key => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
+  const skip = new Set(["success","rowNumber","idToken","requestId","saleId","productId"]);
+  const money = /revenue|sales|expense|profit|amount|balance|cash|asset|liabilit|equity|credit|payment|price|cost/i;
+  const lines = [];
+  const keyPattern = /"([A-Za-z][A-Za-z0-9_-]*)"\s*:\s*(?:"((?:\\.|[^"\\])*)"|(-?\d+(?:\.\d+)?)|(true|false|null))/g;
+  let match;
+  while ((match = keyPattern.exec(raw)) !== null && lines.length < 55) {
+    const key = match[1];
+    if (skip.has(key)) continue;
+    let value = match[2] !== undefined ? match[2].replace(/\\(["\\/bfnrt])/g, "$1") :
+      match[3] !== undefined ? Number(match[3]) : match[4];
+    if (value === "null" || value === "") continue;
+    if (typeof value === "number" && money.test(key)) value = "KSh " + value.toLocaleString("en-KE", {maximumFractionDigits:2});
+    lines.push(cleanKey(key) + ": " + String(value));
+  }
+  if (!lines.length) return "";
+  return "Business records (partial response)\n" + lines.join("\n");
 }
 function spCopilotAddMessage(role, message) {
   const list = document.getElementById("spCopilotMessages");
