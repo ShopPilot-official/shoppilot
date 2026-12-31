@@ -868,7 +868,7 @@
     @media(max-width:780px){.sp-copilot-grid{grid-template-columns:1fr}.sp-copilot-side{order:-1}.sp-copilot-messages{min-height:230px}.sp-copilot-compose{flex-direction:column;align-items:stretch}}
 
     /* Global ShopPilot AI launcher and focused assistant panel */
-    #spGlobalAiLauncher{position:fixed;right:24px;bottom:104px;z-index:10020;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:#152b49;color:#fff;cursor:pointer;isolation:isolate;box-shadow:0 10px 30px rgba(37,99,235,.28);transition:transform .22s ease}
+    #spGlobalAiLauncher{position:fixed;right:24px;bottom:136px;z-index:10020;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:#152b49;color:#fff;cursor:pointer;isolation:isolate;box-shadow:0 10px 30px rgba(37,99,235,.28);transition:transform .22s ease}
     #spGlobalAiLauncher:before{content:"";position:absolute;inset:-3px;border-radius:inherit;background:conic-gradient(from 0deg,#16d9ff,#5865ff,#d946ef,#16d9ff);z-index:-2;animation:spAiLedSpin 2.8s linear infinite}
     #spGlobalAiLauncher:after{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(145deg,#12365a,#101b36);z-index:-1}
     #spGlobalAiLauncher:hover{transform:translateY(-2px) scale(1.04)}
@@ -876,7 +876,7 @@
     #spGlobalAiLauncher .sp-ai-mark{font-size:25px;font-weight:800;line-height:1}
     #spGlobalAiLauncher .sp-ai-launcher-label{position:absolute;right:68px;white-space:nowrap;padding:8px 11px;border-radius:9px;background:var(--panel);color:var(--text);border:1px solid var(--border);font-size:11px;font-weight:700;box-shadow:0 5px 18px rgba(15,23,42,.12);opacity:0;transform:translateX(5px);pointer-events:none;transition:opacity .16s ease,transform .16s ease}
     #spGlobalAiLauncher:hover .sp-ai-launcher-label,#spGlobalAiLauncher:focus-visible .sp-ai-launcher-label{opacity:1;transform:translateX(0)}
-    #ai-copilot.sp-copilot-floating-open{display:block!important;position:fixed!important;top:76px!important;right:18px!important;bottom:18px!important;left:auto!important;width:min(430px,calc(100vw - 28px))!important;height:auto!important;z-index:10010;overflow:hidden;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 20px 70px rgba(2,6,23,.3);animation:spAiPanelIn .22s ease-out}
+    #ai-copilot.sp-copilot-floating-open{display:block!important;position:fixed!important;top:76px!important;right:18px!important;bottom:18px!important;left:auto!important;width:min(430px,calc(100vw - 28px))!important;height:auto!important;z-index:100010;overflow:hidden;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 20px 70px rgba(2,6,23,.3);animation:spAiPanelIn .22s ease-out}
     #ai-copilot.sp-copilot-floating-open .sp-copilot-shell{width:100%;max-width:none;height:100%;margin:0;display:flex;flex-direction:column;min-height:0}
     #ai-copilot.sp-copilot-floating-open .sp-copilot-hero,#ai-copilot.sp-copilot-floating-open .sp-copilot-side{display:none}
     #ai-copilot.sp-copilot-floating-open .sp-copilot-grid{display:flex;flex:1;min-height:0;flex-direction:column}
@@ -892,7 +892,7 @@
     .sp-copilot-thinking span:nth-child(2){animation-delay:.14s}
     .sp-copilot-thinking span:nth-child(3){animation-delay:.28s}
     @keyframes spAiThinking{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-5px)}}
-    @media(max-width:650px){#spGlobalAiLauncher{right:16px!important;bottom:94px!important}#ai-copilot.sp-copilot-floating-open{top:auto!important;right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;height:min(76vh,680px)!important;max-height:calc(100vh - 20px);padding:12px}}
+    @media(max-width:650px){#spGlobalAiLauncher{right:16px!important;bottom:124px!important}#ai-copilot.sp-copilot-floating-open{top:auto!important;right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;height:min(76vh,680px)!important;max-height:calc(100vh - 20px);padding:12px}}
     @media(prefers-reduced-motion:reduce){#spGlobalAiLauncher:before,.sp-copilot-thinking span{animation:none!important}#spGlobalAiLauncher,#spGlobalAiLauncher .sp-ai-launcher-label{transition:none!important}}
     @keyframes spAiPanelIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
     .page-section.active{animation:spPageEnter .2s ease-out}
@@ -4920,11 +4920,9 @@ async function startShopPilotDashboard() {
 
     loadDashboardChart();
     await Promise.all([loadDashboardData(), loadProducts()]);
-    try {
-      if (localStorage.getItem("spShopPilotSignupSetup")) {
-        navTo("ai-builder");
-      }
-    } catch (_) {}
+    // Always open the main dashboard after shop authentication.
+    // AI setup remains available from its own navigation entry when requested.
+    navTo("dashboard");
   } catch (error) {
     console.warn("ShopPilot startup:", error);
     const status = document.getElementById("spOfflineStatus");
@@ -5394,6 +5392,48 @@ function spCopilotShowThinking() {
 function spCopilotHideThinking() {
   document.getElementById("spCopilotThinking")?.remove();
 }
+function spCopilotFormatAnswer(message) {
+  if (message === null || message === undefined) return "No answer was returned.";
+  if (typeof message === "object") message = JSON.stringify(message);
+  let raw = String(message).trim();
+  const fenced = raw.match(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i);
+  if (fenced) raw = fenced[1].trim();
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (_) { return String(message); }
+  if (typeof parsed === "string") {
+    try { parsed = JSON.parse(parsed); } catch (_) { return parsed; }
+  }
+  if (!parsed || typeof parsed !== "object") return String(parsed);
+  const cleanKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
+  const lines = [];
+  const walk = (value, label, depth) => {
+    if (lines.length >= 36) return;
+    const prefix = "  ".repeat(Math.min(depth, 3));
+    if (value === null || value === undefined || value === "") return;
+    if (Array.isArray(value)) {
+      if (!value.length) { lines.push(prefix + cleanKey(label) + ": None recorded"); return; }
+      lines.push(prefix + cleanKey(label) + " (" + value.length + ")");
+      value.slice(0, 8).forEach((item, index) => {
+        if (item && typeof item === "object") walk(item, "Record " + (index + 1), depth + 1);
+        else lines.push(prefix + "• " + String(item));
+      });
+      return;
+    }
+    if (typeof value === "object") {
+      if (label) lines.push(prefix + cleanKey(label));
+      Object.entries(value).slice(0, 18).forEach(([key, item]) => walk(item, key, depth + 1));
+      return;
+    }
+    const text = typeof value === "number" && /revenue|sales|expense|profit|amount|balance|cash|asset|liabilit|equity|credit|payment/i.test(label)
+      ? "KSh " + value.toLocaleString("en-KE", {maximumFractionDigits: 2})
+      : String(value);
+    lines.push(prefix + (label ? cleanKey(label) + ": " : "• ") + text);
+  };
+  if (parsed.answer && typeof parsed.answer === "string") return parsed.answer;
+  if (parsed.message && typeof parsed.message === "string" && Object.keys(parsed).length <= 3) return parsed.message;
+  walk(parsed, "", 0);
+  return lines.length ? lines.join("\n") : String(message);
+}
 function spCopilotAddMessage(role, message) {
   const list = document.getElementById("spCopilotMessages");
   if (!list) return;
@@ -5402,7 +5442,7 @@ function spCopilotAddMessage(role, message) {
   const label = document.createElement("strong");
   label.textContent = role === "user" ? "YOU" : "SHOPPILOT AI";
   const body = document.createElement("div");
-  body.textContent = String(message || "");
+  body.textContent = role === "user" ? String(message || "") : spCopilotFormatAnswer(message);
   bubble.appendChild(label); bubble.appendChild(body); list.appendChild(bubble);
   list.scrollTop = list.scrollHeight;
 }
