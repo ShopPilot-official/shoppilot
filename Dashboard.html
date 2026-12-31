@@ -940,6 +940,80 @@
 #spInstallHelp{display:none;max-width:290px;background:#101c30;color:#fff;border:1px solid #456;border-radius:12px;padding:14px;font-size:13px;line-height:1.5;box-shadow:0 8px 24px #0005}
 #spInstallHelp button{float:right;background:transparent;color:#fff;border:0;font-size:18px;cursor:pointer}
 @media(max-width:600px){#spInstallWrap{right:12px;bottom:12px}#spInstallBtn{padding:11px 14px}}
+
+/* SHOPPILOT PRODUCT-WIDE VISUAL REFINEMENT */
+:root{
+  --sp-radius:17px;
+  --sp-focus:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent);
+}
+html{scroll-behavior:smooth;scrollbar-color:color-mix(in srgb,var(--muted) 35%,transparent) transparent}
+body{background:radial-gradient(ellipse at 85% -12%,color-mix(in srgb,var(--blue) 9%,transparent),transparent 38%),var(--bg);letter-spacing:-.08px}
+.app{min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--sidebar) 94%,var(--bg));backdrop-filter:blur(18px);padding-top:24px;padding-bottom:20px}
+.brand{font-size:22px;letter-spacing:-1px}
+.brand-icon{border-radius:12px}
+.tagline{margin-bottom:27px}
+.nav-label{margin-top:13px}
+.nav-item{min-height:43px;border:1px solid transparent;border-radius:11px;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+.nav-item:hover{transform:translateX(2px);border-color:var(--border)}
+.nav-item.active{border:1px solid color-mix(in srgb,var(--blue) 22%,var(--border));border-left:3px solid var(--blue);box-shadow:inset 0 0 22px color-mix(in srgb,var(--blue) 5%,transparent)}
+.main{width:100%;max-width:1600px;margin:0 auto;padding:28px clamp(18px,2.5vw,42px) 48px}
+.topbar{position:relative;margin-bottom:25px;padding-bottom:17px;border-color:var(--border)}
+.page-title{font-size:clamp(21px,2vw,27px);letter-spacing:-.9px}
+.page-subtitle{line-height:1.55}
+.top-right{gap:9px}
+.status{border:1px solid var(--border);border-radius:999px;padding:7px 11px;background:var(--panel);font-size:11px}
+.welcome,.welcome-banner{border-radius:var(--sp-radius)}
+.welcome{padding:4px 1px;margin-bottom:20px}
+.welcome h2{font-size:clamp(19px,2vw,23px);letter-spacing:-.65px}
+.welcome p{line-height:1.6}
+.welcome-banner{padding:23px 25px;border-color:color-mix(in srgb,var(--blue) 22%,var(--border));background:linear-gradient(115deg,color-mix(in srgb,var(--blue) 12%,var(--panel)),color-mix(in srgb,var(--cyan) 5%,var(--panel)) 72%,var(--panel));box-shadow:var(--shadow)}
+.welcome-banner h2{letter-spacing:-.7px}
+.metrics{gap:15px;margin-bottom:22px}
+.metric{border-radius:16px;padding:21px 22px;background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--panel) 35%,var(--card)));box-shadow:0 8px 25px rgba(0,0,0,.08)}
+.metric:hover{transform:translateY(-3px);box-shadow:0 13px 30px rgba(0,0,0,.12)}
+.metric-value{letter-spacing:-1px}
+.content-grid{gap:17px}
+.panel{border-radius:var(--sp-radius);padding:22px 23px;margin-bottom:18px;background:linear-gradient(155deg,var(--panel),color-mix(in srgb,var(--card) 18%,var(--panel)));box-shadow:0 8px 26px rgba(0,0,0,.07);transition:border-color .2s ease,box-shadow .2s ease}
+.panel:hover{border-color:color-mix(in srgb,var(--blue) 18%,var(--border))}
+.panel h3{font-size:15px;letter-spacing:-.25px}
+.panel-description{line-height:1.6}
+.table-container{border:1px solid var(--border);border-radius:12px;background:var(--panel);scrollbar-width:thin}
+.products-table{font-size:12.5px}
+.products-table th{position:sticky;top:0;z-index:1;background:var(--tableHead);padding:13px 14px;letter-spacing:.65px}
+.products-table td{padding:13px 14px;line-height:1.45}
+.products-table tbody tr{transition:background .15s ease}
+input,select,textarea{border-radius:10px!important;min-height:40px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)!important;box-shadow:var(--sp-focus)}
+label{font-size:11.5px;font-weight:650;letter-spacing:.05px}
+button{font-family:inherit;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,background .16s ease}
+button:not(:disabled):active{transform:translateY(1px) scale(.99)}
+.primary-btn{border-radius:10px;padding:11px 18px;font-weight:700;letter-spacing:.05px}
+.secondary-btn,.action-btn,.theme-btn,.logout-btn{border-radius:10px;min-height:37px}
+.modal-overlay{backdrop-filter:blur(7px)}
+.modal-card{border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.form-grid{gap:15px}
+.empty-state{border-radius:12px}
+.status-msg{line-height:1.55}
+.page-section.active{animation:spPageEnter .22s ease-out}
+#shopPilotProgress{height:3px}
+#shopPilotBoot{backdrop-filter:blur(12px)}
+#spGlobalAiLauncher{width:60px;height:60px;right:25px;bottom:24px}
+#spGlobalAiLauncher .sp-ai-mark{font-size:26px}
+#ai-copilot.sp-copilot-floating-open{border-radius:22px;background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(18px)}
+.sp-copilot-chat,.sp-copilot-side{border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.sp-copilot-msg{border-radius:14px}
+.sp-copilot-msg.user{border-color:color-mix(in srgb,var(--blue) 28%,var(--border))}
+.sp-copilot-prompts{gap:8px}
+.sp-copilot-prompt{border-radius:10px;transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.sp-copilot-prompt:hover{transform:translateY(-1px);background:var(--hover)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(min-width:1500px){.main{padding-left:46px;padding-right:46px}.metrics{gap:18px}.panel{padding:24px 26px}}
+@media(max-width:1100px){.main{padding-left:22px;padding-right:22px}.sidebar{width:238px}.account-cards-grid{gap:12px}}
+@media(max-width:760px){.main{padding:17px 14px 34px}.topbar{margin-bottom:18px}.welcome-banner{padding:18px}.panel{padding:17px;border-radius:14px}.metric{padding:17px}.table-container{max-width:100%}.products-table th,.products-table td{padding:11px 12px}#spGlobalAiLauncher{width:55px;height:55px;right:15px;bottom:15px}}
+@media(max-width:520px){.main{padding-left:11px;padding-right:11px}.topbar{padding-bottom:13px}.page-title{font-size:19px}.top-right{gap:7px}.top-right button{font-size:11px}.panel{padding:15px}.welcome-banner{padding:16px}.metrics{gap:10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto} .page-section.active{animation:none!important} .metric,.nav-item,.panel,.sp-copilot-prompt{transition:none!important}}
+
 </style>
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
