@@ -184,49 +184,112 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
 
 function buildFreeBusinessAnswer(question, businessData) {
   const q = String(question || "").toLowerCase();
-  const sections = [];
-  const add = (label, key) => {
-    const value = businessData[key];
-    if (!value || value.unavailable) {
-      sections.push(label + ": data unavailable.");
-      return;
+  const unwrap = value => {
+    let v = value;
+    for (let i = 0; i < 3 && v && typeof v === "object" && !Array.isArray(v); i++) {
+      if (v.data && typeof v.data === "object") v = v.data;
+      else break;
     }
-    let serialized;
-    try { serialized = JSON.stringify(value, null, 2); }
-    catch { serialized = String(value); }
-    sections.push(label + ":\n" + serialized.slice(0, 1800));
+    return v;
+  };
+  const get = key => unwrap(businessData && businessData[key]);
+  const money = value => {
+    const n = Number(value);
+    return Number.isFinite(n) ? "KSh " + n.toLocaleString("en-KE", {maximumFractionDigits: 2}) : "Not available";
+  };
+  const pick = (obj, keys) => {
+    if (!obj || typeof obj !== "object") return undefined;
+    for (const key of keys) if (obj[key] !== undefined && obj[key] !== null && obj[key] !== "") return obj[key];
+    return undefined;
+  };
+  const lines = [];
+  const addMetric = (label, obj, keys, isMoney = true) => {
+    const v = pick(obj, keys);
+    if (v !== undefined) lines.push("• " + label + ": " + (isMoney ? money(v) : Number(v).toLocaleString("en-KE")));
+  };
+  const addList = (label, value, nameKeys) => {
+    const v = get(value);
+    if (!v || v.unavailable) { lines.push("• " + label + ": No data available."); return; }
+    const list = Array.isArray(v) ? v : (Array.isArray(v.items) ? v.items : (Array.isArray(v.data) ? v.data : null));
+    if (list) {
+      lines.push(label + ": " + list.length + " record(s).");
+      list.slice(0, 5).forEach((item, i) => {
+        const name = pick(item, nameKeys || ["name","productName","product","item","description","customerName"]);
+        const qty = pick(item, ["quantity","stock","currentStock"]);
+        lines.push("  " + (i + 1) + ". " + String(name || "Record") + (qty !== undefined ? " — quantity " + qty : ""));
+      });
+    } else if (typeof v === "object") {
+      const count = pick(v, ["totalProducts","count","total","totalItems"]);
+      lines.push(label + (count !== undefined ? ": " + count + " record(s)." : ": Records are available."));
+    } else lines.push(label + ": " + String(v));
   };
 
+  const dashboard = get("dashboard") || {};
+  const finance = get("financeSummary") || {};
+  const balance = get("balanceSheet") || {};
+  const products = get("products");
+  const sales = get("sales");
+  const expenses = get("expenses");
+  const reports = get("reports");
+  const accounts = get("accounts");
+  const source = Object.assign({}, dashboard, finance);
+  const heading = "Here’s your ShopPilot business snapshot";
   if (/stock|inventor|product|restock/.test(q)) {
-    add("Inventory records", "products");
-    add("Dashboard stock indicators", "dashboard");
+    lines.push("Inventory");
+    addMetric("Products recorded", source, ["totalProducts","productCount"], false);
+    addMetric("Low-stock alerts", source, ["stockAlerts","lowStockItems"], false);
+    addList("Product records", "products", ["name","productName","product","item"]);
+    lines.push("Tip: Review products with low quantities and update their reorder levels.");
   } else if (/expense|spend|cost/.test(q)) {
-    add("Expense records", "expenses");
-    add("Financial summary", "financeSummary");
+    lines.push("Expenses");
+    addMetric("Total expenses", source, ["expenses","totalExpenses","dashboardExpenses"]);
+    addList("Expense records", "expenses", ["category","description","name"]);
+    lines.push("Tip: Compare each expense category with sales to identify costs that may need attention.");
   } else if (/sale|revenue|income|customer/.test(q)) {
-    add("Sales records", "sales");
-    add("Dashboard figures", "dashboard");
+    lines.push("Sales performance");
+    addMetric("Revenue", source, ["revenue","totalRevenue","totalSales"]);
+    addMetric("Gross profit", source, ["grossProfit"]);
+    addMetric("Sales records", source, ["salesCount","totalTransactions"], false);
+    addList("Recent sales", "sales", ["customerName","customer","productName","description"]);
   } else if (/balance sheet|asset|liabilit|equity|finance|cash|profit/.test(q)) {
-    add("Balance sheet", "balanceSheet");
-    add("Financial summary", "financeSummary");
-    add("Accounts", "accounts");
+    lines.push("Financial overview");
+    addMetric("Revenue", source, ["revenue","totalRevenue"]);
+    addMetric("Gross profit", source, ["grossProfit"]);
+    addMetric("Expenses", source, ["expenses","totalExpenses"]);
+    addMetric("Estimated net result", source, ["netResult","estimatedNetResult"]);
+    addMetric("Assets", balance, ["totalAssets","assets"]);
+    addMetric("Liabilities", balance, ["totalLiabilities","liabilities"]);
+    addMetric("Equity", balance, ["totalEquity","equity"]);
+    if (!lines.some(x => /Revenue|Gross profit|Expenses|net result|Assets|Liabilities|Equity/.test(x))) lines.push("Your finance records are available, but the returned summary did not include recognised totals.");
   } else if (/report|weekly|monthly|daily/.test(q)) {
-    add("Reports", "reports");
-    add("Sales records", "sales");
-    add("Expense records", "expenses");
+    lines.push("Management report");
+    addMetric("Revenue", source, ["revenue","totalRevenue"]);
+    addMetric("Gross profit", source, ["grossProfit"]);
+    addMetric("Expenses", source, ["expenses","totalExpenses"]);
+    addMetric("Net result", source, ["netResult","estimatedNetResult"]);
+    addList("Sales", "sales", ["customerName","productName","description"]);
+    addList("Expenses", "expenses", ["category","description","name"]);
   } else {
-    add("Dashboard", "dashboard");
-    add("Products", "products");
-    add("Sales", "sales");
-    add("Expenses", "expenses");
-    add("Financial summary", "financeSummary");
+    lines.push("Business performance");
+    addMetric("Revenue", source, ["revenue","totalRevenue","totalSales"]);
+    addMetric("Gross profit", source, ["grossProfit"]);
+    addMetric("Expenses", source, ["expenses","totalExpenses"]);
+    addMetric("Estimated net result", source, ["netResult","estimatedNetResult"]);
+    addMetric("Products", source, ["totalProducts"], false);
+    addMetric("Stock alerts", source, ["stockAlerts","lowStockItems"], false);
+    if (lines.length === 1) lines.push("Your shop data is connected, but the dashboard summary did not return recognised figures. Open Reports or Money & Accounts to review the detailed records.");
   }
 
-  return "ShopPilot free data mode is active. Your shop records were loaded without making a paid AI-provider request. This mode can show the relevant records, but it does not provide full generative analysis.\n\n" +
-    sections.join("\n\n") +
-    "\n\nFor detailed conversational analysis, connect an AI provider with an available free allowance. Figures above come from the records returned by your ShopPilot account.";
+  const numeric = lines.filter(x => /KSh /.test(x));
+  if (numeric.length >= 2 && /how.*going|business overview|overview|doing|performance/.test(q)) {
+    const net = pick(source, ["netResult","estimatedNetResult"]);
+    if (net !== undefined) lines.push(Number(net) >= 0
+      ? "Quick read: Your recorded net result is positive."
+      : "Quick read: Your recorded net result is negative. Review expenses and margins.");
+  }
+  return heading + "\n\n" + lines.join("\n") +
+    "\n\nThese figures come from your ShopPilot records. This free mode formats your data into a readable snapshot; it does not invent missing figures or modify your records.";
 }
-
 function limitShopData(value, depth = 0) {
   if (depth > 5 || value == null) return value;
   if (Array.isArray(value)) return value.slice(0, 100).map(item => limitShopData(item, depth + 1));
