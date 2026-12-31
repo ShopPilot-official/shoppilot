@@ -202,6 +202,7 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
         max_tokens: 1100,
         messages: [
           { role: "system", content: systemPrompt },
+          ...history,
           {
             role: "user",
             content: "BUSINESS_DATA (JSON):\n" +
