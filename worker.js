@@ -63,7 +63,11 @@ export default {
       if (!question || question.length > 2500)
         return respond({ success: false, error: "Enter a question of up to 2,500 characters." }, 400);
 
-      const history = Array.isArray(body.history) ? body.history.slice(-8).map(item => ({\n        role: item?.role === "assistant" ? "assistant" : "user",\n        content: String(item?.content || "").slice(0, 1800)\n      })) : [];\n      const result = await answerShopBusinessQuestion(env, auth.token, question, history);
+      const history = Array.isArray(body.history) ? body.history.slice(-8).map(item => ({
+        role: item?.role === "assistant" ? "assistant" : "user",
+        content: String(item?.content || "").slice(0, 1800)
+      })) : [];
+      const result = await answerShopBusinessQuestion(env, auth.token, question, history);
       return respond(result.data, result.status);
     }
 
@@ -145,7 +149,9 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
   }
 
   const sources = [
-    ["dashboard", "getDashboardData"],\n    ["settings", "getShopSettings"],\n    ["accounts", "getAccounts"],
+    ["dashboard", "getDashboardData"],
+    ["settings", "getShopSettings"],
+    ["accounts", "getAccounts"],
     ["products", "getProducts"],
     ["sales", "getSales"],
     ["expenses", "getExpenses"],
