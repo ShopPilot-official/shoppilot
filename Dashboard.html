@@ -1037,6 +1037,13 @@ button:not(:disabled):active{transform:translateY(1px) scale(.99)}
 #ai-copilot .sp-copilot-messages{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65}
 #ai-copilot .sp-copilot-messages pre,#ai-copilot .sp-copilot-messages code{white-space:pre-wrap;overflow-wrap:anywhere}
 
+
+
+/* Final fixed-position overrides: keep the AI launcher clear of the install button. */
+#spGlobalAiLauncher{right:20px!important;bottom:88px!important;z-index:100020!important;width:58px!important;height:58px!important}
+#spInstallWrap{right:18px!important;bottom:16px!important;z-index:99999!important}
+#ai-copilot.sp-copilot-floating-open{z-index:100030!important}
+@media(max-width:650px){#spGlobalAiLauncher{right:16px!important;bottom:88px!important;width:54px!important;height:54px!important}#spInstallWrap{right:12px!important;bottom:12px!important}}
 </style>
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
@@ -5417,45 +5424,70 @@ function spCopilotHideThinking() {
 }
 function spCopilotFormatAnswer(message) {
   if (message === null || message === undefined) return "No answer was returned.";
-  if (typeof message === "object") message = JSON.stringify(message);
-  let raw = String(message).trim();
-  const fenced = raw.match(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i);
-  if (fenced) raw = fenced[1].trim();
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch (_) { return String(message); }
+  let parsed = message;
   if (typeof parsed === "string") {
-    try { parsed = JSON.parse(parsed); } catch (_) { return parsed; }
+    let raw = parsed.trim().replace(/^\`{3}(?:json)?\s*/i, "").replace(/\s*\`{3}$/i, "");
+    try { parsed = JSON.parse(raw); }
+    catch (_) {
+      const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
+      if (first >= 0 && last > first) {
+        try { parsed = JSON.parse(raw.slice(first, last + 1)); }
+        catch (_) { return raw; }
+      } else return raw;
+    }
   }
+  if (typeof parsed === "string") return parsed;
   if (!parsed || typeof parsed !== "object") return String(parsed);
-  const cleanKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
+  if (typeof parsed.answer === "string") return spCopilotFormatAnswer(parsed.answer);
+  if (typeof parsed.message === "string" && Object.keys(parsed).length <= 4) return parsed.message;
+
+  // Remove transport wrappers so the user sees business information, not API JSON.
+  if (parsed.data && typeof parsed.data === "object") parsed = parsed.data;
+  const cleanKey = key => String(key)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/^\w/, c => c.toUpperCase());
   const lines = [];
+  const moneyKey = /revenue|sales|expense|profit|amount|balance|cash|asset|liabilit|equity|credit|payment|price|cost/i;
+  const skip = new Set(["success", "rowNumber", "idToken", "requestId"]);
   const walk = (value, label, depth) => {
-    if (lines.length >= 36) return;
-    const prefix = "  ".repeat(Math.min(depth, 3));
-    if (value === null || value === undefined || value === "") return;
+    if (lines.length >= 42 || value === null || value === undefined || value === "") return;
+    const indent = "  ".repeat(Math.min(depth, 2));
     if (Array.isArray(value)) {
-      if (!value.length) { lines.push(prefix + cleanKey(label) + ": None recorded"); return; }
-      lines.push(prefix + cleanKey(label) + " (" + value.length + ")");
-      value.slice(0, 8).forEach((item, index) => {
-        if (item && typeof item === "object") walk(item, "Record " + (index + 1), depth + 1);
-        else lines.push(prefix + "• " + String(item));
+      lines.push(indent + cleanKey(label) + " (" + value.length + ")");
+      value.slice(0, 10).forEach((item, index) => {
+        if (item && typeof item === "object") {
+          const name = item.name || item.productName || item.customerName || item.sku || ("Record " + (index + 1));
+          lines.push(indent + "• " + String(name));
+          Object.entries(item).forEach(([key, child]) => {
+            if (skip.has(key) || ["name","productName","customerName"].includes(key) || child === null || typeof child === "object") return;
+            const valueText = typeof child === "number" && moneyKey.test(key)
+              ? "KSh " + child.toLocaleString("en-KE", {maximumFractionDigits:2})
+              : String(child);
+            lines.push(indent + "    " + cleanKey(key) + ": " + valueText);
+          });
+        } else lines.push(indent + "• " + String(item));
       });
+      if (value.length > 10) lines.push(indent + "…and " + (value.length - 10) + " more");
       return;
     }
     if (typeof value === "object") {
-      if (label) lines.push(prefix + cleanKey(label));
-      Object.entries(value).slice(0, 18).forEach(([key, item]) => walk(item, key, depth + 1));
+      Object.entries(value).forEach(([key, child]) => {
+        if (skip.has(key)) return;
+        if (child && typeof child === "object") walk(child, key, depth + 1);
+        else {
+          const valueText = typeof child === "number" && moneyKey.test(key)
+            ? "KSh " + child.toLocaleString("en-KE", {maximumFractionDigits:2})
+            : String(child);
+          lines.push(indent + cleanKey(key) + ": " + valueText);
+        }
+      });
       return;
     }
-    const text = typeof value === "number" && /revenue|sales|expense|profit|amount|balance|cash|asset|liabilit|equity|credit|payment/i.test(label)
-      ? "KSh " + value.toLocaleString("en-KE", {maximumFractionDigits: 2})
-      : String(value);
-    lines.push(prefix + (label ? cleanKey(label) + ": " : "• ") + text);
+    lines.push(indent + cleanKey(label) + ": " + String(value));
   };
-  if (parsed.answer && typeof parsed.answer === "string") return parsed.answer;
-  if (parsed.message && typeof parsed.message === "string" && Object.keys(parsed).length <= 3) return parsed.message;
-  walk(parsed, "", 0);
-  return lines.length ? lines.join("\n") : String(message);
+  walk(parsed, "Business records", 0);
+  return lines.length ? lines.join("\n") : "No readable business details were returned.";
 }
 function spCopilotAddMessage(role, message) {
   const list = document.getElementById("spCopilotMessages");
