@@ -141,18 +141,36 @@ export default {
 };
 
 async function answerShopBusinessQuestion(env, idToken, question, history = []) {
-  const sources = [
-    ["dashboard", "getDashboardData"],
-    ["settings", "getShopSettings"],
-    ["accounts", "getAccounts"],
-    ["products", "getProducts"],
-    ["sales", "getSales"],
-    ["expenses", "getExpenses"],
-    ["reports", "getReports"],
-    ["financeSummary", "getFinanceSummary"],
-    ["balanceSheet", "getBalanceSheet"],
-    ["creditAccounts", "getCreditAccounts"]
-  ];
+  // Fetch only the datasets relevant to the question. The old implementation
+  // hit Apps Script with ten simultaneous requests for every single AI prompt.
+  const q = String(question || "").toLowerCase();
+  const sources = [["dashboard", "getDashboardData"]];
+  const add = (key, action) => {
+    if (!sources.some(item => item[0] === key)) sources.push([key, action]);
+  };
+
+  if (/stock|inventor|product|restock|sku/.test(q)) {
+    add("products", "getProducts");
+  } else if (/sale|revenue|income|customer|transaction/.test(q)) {
+    add("sales", "getSales");
+    add("products", "getProducts");
+  } else if (/expense|spend|cost|supplier/.test(q)) {
+    add("expenses", "getExpenses");
+  } else if (/balance sheet|asset|liabilit|equity|finance|cash|profit|bank|account/.test(q)) {
+    add("financeSummary", "getFinanceSummary");
+    add("balanceSheet", "getBalanceSheet");
+    add("accounts", "getAccounts");
+  } else if (/credit|debt|owing|owed|loan|repayment/.test(q)) {
+    add("creditAccounts", "getCreditAccounts");
+  } else if (/report|weekly|monthly|daily|management/.test(q)) {
+    add("sales", "getSales");
+    add("expenses", "getExpenses");
+    add("reports", "getReports");
+  } else {
+    add("sales", "getSales");
+    add("expenses", "getExpenses");
+    add("products", "getProducts");
+  }
 
   const results = await Promise.all(sources.map(async ([key, action]) => {
     const response = await callAppsScript(env, { action, idToken });
