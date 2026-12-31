@@ -2351,11 +2351,22 @@ function spApplyPending(path, original, queue) {
 async function spSend(path, payload, requestId) {
   const token = await getValidIdToken();
   if (!token) throw new Error("Please sign in again to sync your shop.");
-  const response = await fetch(WORKER_BASE + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-    body: JSON.stringify({ ...payload, requestId })
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  let response;
+  try {
+    response = await fetch(WORKER_BASE + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ ...payload, requestId }),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") throw new Error("ShopPilot server took too long to respond. Please try again.");
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
   let result;
   try { result = await response.json(); } catch (_) { result = {}; }
   if (!response.ok || !result.success) {
@@ -4865,10 +4876,18 @@ async function startShopPilotDashboard() {
     let accessRole = "";
     if (navigator.onLine && token) {
       try {
-        const verificationResponse = await fetch(WORKER_BASE + "/auth/verify", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + token }
-        });
+        const verifyController = new AbortController();
+        const verifyTimeout = window.setTimeout(() => verifyController.abort(), 12000);
+        let verificationResponse;
+        try {
+          verificationResponse = await fetch(WORKER_BASE + "/auth/verify", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token },
+            signal: verifyController.signal
+          });
+        } finally {
+          window.clearTimeout(verifyTimeout);
+        }
         const verification = await verificationResponse.json();
         if (verificationResponse.ok && verification.authenticated) {
           verifiedOnline = true;
@@ -4912,17 +4931,21 @@ async function startShopPilotDashboard() {
     renderShopPilotIdentity(firebaseUser, accessRole);
     if (verifiedOnline && accessRole === "employee") spStartEmployeePresence();
     applyTheme(document.documentElement.getAttribute("data-theme"));
-    await loadSettings();
-    await loadShopCustomization();
 
+    // Reveal the dashboard immediately after successful authentication.
+    // Secondary data loads continue without keeping the full-screen boot layer open.
+    navTo("dashboard");
+    const boot = document.getElementById("shopPilotBoot");
+    if (boot) {
+      boot.classList.add("hide");
+      window.setTimeout(() => boot.remove(), 450);
+    }
+
+    await Promise.allSettled([loadSettings(), loadShopCustomization()]);
     const welcomeMsg = document.getElementById("welcomeMessage");
     if (welcomeMsg) welcomeMsg.textContent = "Welcome back to " + shopDisplayName + " 👋";
-
     loadDashboardChart();
-    await Promise.all([loadDashboardData(), loadProducts()]);
-    // Always open the main dashboard after shop authentication.
-    // AI setup remains available from its own navigation entry when requested.
-    navTo("dashboard");
+    await Promise.allSettled([loadDashboardData(), loadProducts()]);
   } catch (error) {
     console.warn("ShopPilot startup:", error);
     const status = document.getElementById("spOfflineStatus");
