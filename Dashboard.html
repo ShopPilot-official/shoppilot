@@ -840,6 +840,32 @@
     .sp-ai-version-actions span{color:var(--muted);font-size:10px}
     @media(max-width:600px){.sp-ai-question-row{grid-template-columns:1fr}.sp-ai-editor-panel{padding:14px}.sp-ai-version-actions>*{width:100%;text-align:center}}
 
+
+    .sp-copilot-shell{max-width:1050px;margin:0 auto}
+    .sp-copilot-hero{padding:25px 28px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(120deg,var(--card),var(--panel));margin-bottom:18px}
+    .sp-copilot-eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:var(--cyan)}
+    .sp-copilot-hero h2{font-size:clamp(24px,3vw,32px);margin:10px 0 7px}
+    .sp-copilot-hero p{color:var(--muted);line-height:1.65;font-size:13px;max-width:720px}
+    .sp-copilot-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px}
+    .sp-copilot-chat,.sp-copilot-side{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}
+    .sp-copilot-messages{min-height:300px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 16px}
+    .sp-copilot-msg{max-width:92%;padding:12px 14px;border:1px solid var(--border);border-radius:13px;background:var(--card);font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .sp-copilot-msg.user{align-self:flex-end;background:var(--hover);border-color:color-mix(in srgb,var(--blue) 35%,var(--border))}
+    .sp-copilot-msg.assistant{align-self:flex-start}
+    .sp-copilot-msg strong{display:block;font-size:10px;letter-spacing:.8px;color:var(--cyan);margin-bottom:5px}
+    .sp-copilot-compose{display:flex;gap:9px;align-items:flex-end;border-top:1px solid var(--border);padding-top:14px}
+    .sp-copilot-compose textarea{flex:1;min-height:72px;max-height:160px;resize:vertical;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;font:inherit;font-size:13px}
+    .sp-copilot-compose button,.sp-copilot-prompt{border:1px solid var(--border);border-radius:9px;padding:10px 12px;background:var(--card);color:var(--text);font-weight:700;font-size:12px;cursor:pointer}
+    .sp-copilot-compose button{background:var(--blue);color:white;border-color:var(--blue);min-height:42px}
+    .sp-copilot-compose button:disabled{opacity:.55;cursor:wait}
+    .sp-copilot-prompts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+    .sp-copilot-prompt:hover{border-color:var(--cyan)}
+    .sp-copilot-side h3{font-size:14px;margin-bottom:12px}
+    .sp-copilot-capability{padding:11px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}
+    .sp-copilot-capability:last-child{border-bottom:0}
+    .sp-copilot-capability span{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .sp-copilot-note{font-size:11px;line-height:1.6;color:var(--muted);margin-top:14px}
+    @media(max-width:780px){.sp-copilot-grid{grid-template-columns:1fr}.sp-copilot-side{order:-1}.sp-copilot-messages{min-height:230px}.sp-copilot-compose{flex-direction:column;align-items:stretch}}
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -925,6 +951,7 @@
 
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
+        <div class="nav-item" data-page="ai-copilot" onclick="showPage('ai-copilot', this)"><span class="nav-icon">✦</span> AI Business Copilot</div>
         <div class="nav-item" data-page="ai-builder" onclick="showPage('ai-builder', this)"><span class="nav-icon">✨</span> Build with AI</div>
     </div>
   </aside>
@@ -1747,6 +1774,46 @@
       </div>
     </section>
 
+    <!-- AI BUSINESS COPILOT -->
+    <section class="page-section" id="ai-copilot">
+      <div class="sp-copilot-shell">
+        <div class="sp-copilot-hero">
+          <span class="sp-copilot-eyebrow">SHOPPILOT INTELLIGENCE</span>
+          <h2>Your business, understood.</h2>
+          <p>Ask questions about sales, expenses, stock, reports and financial summaries. ShopPilot AI uses records available to your signed-in account and explains what the numbers mean.</p>
+        </div>
+        <div class="sp-copilot-grid">
+          <div class="sp-copilot-chat">
+            <div id="spCopilotMessages" class="sp-copilot-messages" aria-live="polite">
+              <div class="sp-copilot-msg assistant"><strong>SHOPPILOT AI</strong>Hi! I can analyse your shop's available records. Try asking about sales trends, expenses, stock that needs attention, or your financial summary.</div>
+            </div>
+            <div class="sp-copilot-prompts">
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Summarise my business performance and highlight the most important numbers.')">Business overview</button>
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Analyse my sales and identify trends or products that stand out.')">Sales analysis</button>
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Review my expenses and explain the biggest cost areas.')">Expense review</button>
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Which products need stock attention based on my inventory?')">Stock attention</button>
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Explain my latest financial summary and balance sheet using the available figures.')">Financial summary</button>
+              <button class="sp-copilot-prompt" type="button" onclick="spCopilotUsePrompt('Prepare a concise management report from my available shop data.')">Management report</button>
+            </div>
+            <form class="sp-copilot-compose" onsubmit="spCopilotSubmit(event)">
+              <textarea id="spCopilotQuestion" maxlength="2500" placeholder="Ask ShopPilot about your business..." aria-label="Ask ShopPilot AI"></textarea>
+              <button id="spCopilotSend" type="submit">Ask AI →</button>
+            </form>
+            <p id="spCopilotStatus" class="status-msg" aria-live="polite"></p>
+          </div>
+          <aside class="sp-copilot-side">
+            <h3>What your AI can analyse</h3>
+            <div class="sp-copilot-capability">Sales intelligence<span>Revenue patterns, performance and product trends.</span></div>
+            <div class="sp-copilot-capability">Expense intelligence<span>Cost categories and spending observations.</span></div>
+            <div class="sp-copilot-capability">Inventory intelligence<span>Stock levels and restocking attention.</span></div>
+            <div class="sp-copilot-capability">Financial intelligence<span>Available finance summaries and balance-sheet explanations.</span></div>
+            <div class="sp-copilot-capability">Reports and insights<span>Clear management summaries and practical recommendations.</span></div>
+            <p class="sp-copilot-note">Read-only in this release. AI suggestions do not change records. Confirm figures in the relevant ShopPilot pages before making business decisions.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
     <!-- AI APP STUDIO -->
     <section class="page-section" id="ai-builder">
       <div class="sp-ai-builder-hero">
@@ -2091,6 +2158,7 @@ const SP_WRITE_PATHS = new Set([
   "/credits/sale/add", "/credits/payment/add", "/finance/journal-entry"
 ]);
 const SP_NETWORK_ONLY_PATHS = new Set([
+  "/ai/business/ask",
   "/team/presence/ping", "/finance/export", "/finance/journal-entry", "/app/configuration/apply", "/app/configuration/rollback", "/credits/customer/add", "/credits/customer/update",
   "/credits/sale/add", "/credits/payment/add",
   "/team/invite", "/team/permissions/update", "/team/member/status"
@@ -2591,6 +2659,7 @@ function showPage(page, element) {
     audit: "Audit & Finance",
     team: "Team Access",
     settings: "Settings",
+    "ai-copilot": "AI Business Copilot",
     "ai-builder": "Build with AI"
   };
 
@@ -5247,6 +5316,51 @@ async function loadEmployeePerformance() {
       '</td><td>' + escapeHtml(e.lastActiveAt ? new Date(e.lastActiveAt).toLocaleString() : "—") + '</td></tr>'
     ).join("") : '<tr><td colspan="5">No employee activity found for this period.</td></tr>';
   } catch (error) { body.innerHTML = '<tr><td colspan="5">' + escapeHtml(error.message) + '</td></tr>'; }
+}
+
+
+let spCopilotBusy = false;
+function spCopilotUsePrompt(question) {
+  const input = document.getElementById("spCopilotQuestion");
+  if (input) { input.value = question; input.focus(); }
+}
+function spCopilotAddMessage(role, message) {
+  const list = document.getElementById("spCopilotMessages");
+  if (!list) return;
+  const bubble = document.createElement("div");
+  bubble.className = "sp-copilot-msg " + (role === "user" ? "user" : "assistant");
+  const label = document.createElement("strong");
+  label.textContent = role === "user" ? "YOU" : "SHOPPILOT AI";
+  const body = document.createElement("div");
+  body.textContent = String(message || "");
+  bubble.appendChild(label); bubble.appendChild(body); list.appendChild(bubble);
+  list.scrollTop = list.scrollHeight;
+}
+async function spCopilotSubmit(event) {
+  if (event) event.preventDefault();
+  if (spCopilotBusy) return;
+  const input = document.getElementById("spCopilotQuestion");
+  const button = document.getElementById("spCopilotSend");
+  const question = String(input?.value || "").trim();
+  if (!question) { setMsg("spCopilotStatus", "Enter a question first.", true); return; }
+  spCopilotBusy = true;
+  if (button) { button.disabled = true; button.textContent = "Thinking…"; }
+  input.value = "";
+  spCopilotAddMessage("user", question);
+  setMsg("spCopilotStatus", "Checking your shop records and preparing an answer…");
+  try {
+    const result = await apiCall("/ai/business/ask", { question });
+    const answer = result?.answer || result?.data?.answer;
+    if (!answer) throw new Error(result?.error || result?.data?.error || "The AI did not return an answer.");
+    spCopilotAddMessage("assistant", answer);
+    setMsg("spCopilotStatus", "Answer based on the business records available to your account.");
+  } catch (error) {
+    spCopilotAddMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again."));
+    setMsg("spCopilotStatus", error.message || "AI request failed.", true);
+  } finally {
+    spCopilotBusy = false;
+    if (button) { button.disabled = false; button.textContent = "Ask AI →"; }
+  }
 }
 
 </script>
