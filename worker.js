@@ -141,13 +141,6 @@ export default {
 };
 
 async function answerShopBusinessQuestion(env, idToken, question, history = []) {
-  if (!env.OPENAI_API_KEY) {
-    return {
-      status: 503,
-      data: { success: false, error: "AI is not configured yet. Add OPENAI_API_KEY to your Cloudflare Worker secrets." }
-    };
-  }
-
   const sources = [
     ["dashboard", "getDashboardData"],
     ["settings", "getShopSettings"],
@@ -174,6 +167,19 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
     return {
       status: 502,
       data: { success: false, error: "ShopPilot could not load your business records. Please try again." }
+    };
+  }
+
+  if (!env.OPENAI_API_KEY) {
+    return {
+      status: 200,
+      data: {
+        success: true,
+        answer: buildFreeBusinessAnswer(question, businessData),
+        readOnly: true,
+        mode: "free-data",
+        generatedAt: new Date().toISOString()
+      }
     };
   }
 
@@ -217,13 +223,23 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
     if (!response.ok) {
       const providerMessage = data.error?.message || "AI provider request failed.";
       const status = response.status === 429 ? 429 : 502;
+      if (response.status === 429) {
+        return {
+          status: 200,
+          data: {
+            success: true,
+            answer: buildFreeBusinessAnswer(question, businessData),
+            readOnly: true,
+            mode: "free-data",
+            generatedAt: new Date().toISOString()
+          }
+        };
+      }
       return {
         status,
         data: {
           success: false,
-          error: response.status === 429
-            ? "The AI service has reached its usage or billing limit. Check the OpenAI API account."
-            : "ShopPilot AI could not complete that request: " + providerMessage.slice(0, 220)
+          error: "ShopPilot AI could not complete that request: " + providerMessage.slice(0, 220)
         }
       };
     }
@@ -239,6 +255,51 @@ async function answerShopBusinessQuestion(env, idToken, question, history = []) 
   } catch {
     return { status: 502, data: { success: false, error: "Could not connect to the AI service." } };
   }
+}
+
+function buildFreeBusinessAnswer(question, businessData) {
+  const q = String(question || "").toLowerCase();
+  const sections = [];
+  const add = (label, key) => {
+    const value = businessData[key];
+    if (!value || value.unavailable) {
+      sections.push(label + ": data unavailable.");
+      return;
+    }
+    let serialized;
+    try { serialized = JSON.stringify(value, null, 2); }
+    catch { serialized = String(value); }
+    sections.push(label + ":\n" + serialized.slice(0, 1800));
+  };
+
+  if (/stock|inventor|product|restock/.test(q)) {
+    add("Inventory records", "products");
+    add("Dashboard stock indicators", "dashboard");
+  } else if (/expense|spend|cost/.test(q)) {
+    add("Expense records", "expenses");
+    add("Financial summary", "financeSummary");
+  } else if (/sale|revenue|income|customer/.test(q)) {
+    add("Sales records", "sales");
+    add("Dashboard figures", "dashboard");
+  } else if (/balance sheet|asset|liabilit|equity|finance|cash|profit/.test(q)) {
+    add("Balance sheet", "balanceSheet");
+    add("Financial summary", "financeSummary");
+    add("Accounts", "accounts");
+  } else if (/report|weekly|monthly|daily/.test(q)) {
+    add("Reports", "reports");
+    add("Sales records", "sales");
+    add("Expense records", "expenses");
+  } else {
+    add("Dashboard", "dashboard");
+    add("Products", "products");
+    add("Sales", "sales");
+    add("Expenses", "expenses");
+    add("Financial summary", "financeSummary");
+  }
+
+  return "ShopPilot free data mode is active. Your shop records were loaded without making a paid AI-provider request. This mode can show the relevant records, but it does not provide full generative analysis.\n\n" +
+    sections.join("\n\n") +
+    "\n\nFor detailed conversational analysis, connect an AI provider with an available free allowance. Figures above come from the records returned by your ShopPilot account.";
 }
 
 function limitShopData(value, depth = 0) {
