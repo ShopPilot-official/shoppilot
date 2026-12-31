@@ -5320,6 +5320,7 @@ async function loadEmployeePerformance() {
 
 
 let spCopilotBusy = false;
+let spCopilotHistory = [];
 function spCopilotUsePrompt(question) {
   const input = document.getElementById("spCopilotQuestion");
   if (input) { input.value = question; input.focus(); }
@@ -5349,10 +5350,12 @@ async function spCopilotSubmit(event) {
   spCopilotAddMessage("user", question);
   setMsg("spCopilotStatus", "Checking your shop records and preparing an answer…");
   try {
-    const result = await apiCall("/ai/business/ask", { question });
+    const result = await apiCall("/ai/business/ask", { question, history: spCopilotHistory.slice(-8) });
     const answer = result?.answer || result?.data?.answer;
     if (!answer) throw new Error(result?.error || result?.data?.error || "The AI did not return an answer.");
     spCopilotAddMessage("assistant", answer);
+    spCopilotHistory.push({ role: "user", content: question }, { role: "assistant", content: answer });
+    spCopilotHistory = spCopilotHistory.slice(-8);
     setMsg("spCopilotStatus", "Answer based on the business records available to your account.");
   } catch (error) {
     spCopilotAddMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again."));
