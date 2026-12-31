@@ -866,6 +866,27 @@
     .sp-copilot-capability span{display:block;color:var(--muted);font-size:11px;margin-top:3px}
     .sp-copilot-note{font-size:11px;line-height:1.6;color:var(--muted);margin-top:14px}
     @media(max-width:780px){.sp-copilot-grid{grid-template-columns:1fr}.sp-copilot-side{order:-1}.sp-copilot-messages{min-height:230px}.sp-copilot-compose{flex-direction:column;align-items:stretch}}
+
+    /* Global ShopPilot AI launcher and focused assistant panel */
+    #spGlobalAiLauncher{position:fixed;right:24px;bottom:22px;z-index:10020;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#16a8d8,#2563eb);color:#fff;box-shadow:0 10px 30px rgba(37,99,235,.32),0 3px 8px rgba(15,23,42,.18);cursor:pointer;transition:transform .22s ease,box-shadow .22s ease}
+    #spGlobalAiLauncher:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 15px 34px rgba(37,99,235,.38)}
+    #spGlobalAiLauncher:focus-visible,#spCopilotClose:focus-visible{outline:3px solid #7dd3fc;outline-offset:4px}
+    #spGlobalAiLauncher .sp-ai-mark{font-size:25px;font-weight:800;line-height:1}
+    #spGlobalAiLauncher .sp-ai-launcher-label{position:absolute;right:68px;white-space:nowrap;padding:8px 11px;border-radius:9px;background:var(--panel);color:var(--text);border:1px solid var(--border);font-size:11px;font-weight:700;box-shadow:0 5px 18px rgba(15,23,42,.12)}
+    #ai-copilot.sp-copilot-floating-open{display:block!important;position:fixed!important;inset:18px 18px 18px 18px;z-index:10010;overflow:auto;padding:24px;background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 24px 90px rgba(2,6,23,.35);animation:spAiPanelIn .22s ease-out}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-shell{max-width:1180px}
+    #spCopilotClose{position:sticky;top:0;float:right;z-index:2;width:38px;height:38px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);font-size:21px;cursor:pointer}
+    @keyframes spAiPanelIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+    .page-section.active{animation:spPageEnter .2s ease-out}
+    @keyframes spPageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+    .sp-copilot-compose button{transition:transform .18s ease,opacity .18s ease,box-shadow .18s ease}
+    .sp-copilot-compose button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(37,99,235,.22)}
+    .sp-copilot-compose button:disabled{position:relative;overflow:hidden}
+    .sp-copilot-compose button:disabled:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-100%);animation:spLoadingShimmer 1.15s infinite}
+    @keyframes spLoadingShimmer{to{transform:translateX(100%)}}
+    @media(max-width:650px){#spGlobalAiLauncher{right:15px;bottom:15px;width:54px;height:54px}#ai-copilot.sp-copilot-floating-open{inset:7px;padding:12px;border-radius:15px}}
+    @media(prefers-reduced-motion:reduce){#spGlobalAiLauncher,.page-section.active,#ai-copilot.sp-copilot-floating-open,.sp-copilot-compose button:disabled:after{animation:none!important;transition:none!important}}
+
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -952,7 +973,6 @@
     <div class="sidebar-bottom">
       <div class="nav-item" data-page="settings" onclick="showPage('settings', this)"><span class="nav-icon">⚙</span> Settings</div>
         <div class="nav-item" data-page="ai-copilot" onclick="showPage('ai-copilot', this)"><span class="nav-icon">✦</span> AI Business Copilot</div>
-        <div class="nav-item" data-page="ai-builder" onclick="showPage('ai-builder', this)"><span class="nav-icon">✨</span> Build with AI</div>
     </div>
   </aside>
 
@@ -2660,7 +2680,6 @@ function showPage(page, element) {
     team: "Team Access",
     settings: "Settings",
     "ai-copilot": "AI Business Copilot",
-    "ai-builder": "Build with AI"
   };
 
   const headerTitle = document.getElementById("headerTitle");
@@ -5319,6 +5338,39 @@ async function loadEmployeePerformance() {
 }
 
 
+
+let spCopilotReturnPage = "dashboard";
+function spOpenGlobalCopilot() {
+  const panel = document.getElementById("ai-copilot");
+  if (!panel) return;
+  if (!panel.classList.contains("active")) {
+    const active = document.querySelector(".page-section.active");
+    if (active?.id && active.id !== "ai-copilot") spCopilotReturnPage = active.id;
+    showPage("ai-copilot", document.querySelector('[data-page="ai-copilot"]'));
+  }
+  if (!document.getElementById("spCopilotClose")) {
+    const close = document.createElement("button");
+    close.id = "spCopilotClose";
+    close.type = "button";
+    close.setAttribute("aria-label", "Close ShopPilot AI");
+    close.title = "Close";
+    close.textContent = "×";
+    close.addEventListener("click", spCloseGlobalCopilot);
+    panel.prepend(close);
+  }
+  panel.classList.add("sp-copilot-floating-open");
+  document.body.style.overflow = "hidden";
+  document.getElementById("spCopilotQuestion")?.focus();
+}
+function spCloseGlobalCopilot() {
+  const panel = document.getElementById("ai-copilot");
+  if (!panel) return;
+  panel.classList.remove("sp-copilot-floating-open");
+  document.body.style.overflow = "";
+  const target = document.getElementById(spCopilotReturnPage) ? spCopilotReturnPage : "dashboard";
+  showPage(target, document.querySelector('[data-page="' + target + '"]'));
+}
+
 let spCopilotBusy = false;
 let spCopilotHistory = [];
 function spCopilotUsePrompt(question) {
@@ -5369,5 +5421,9 @@ async function spCopilotSubmit(event) {
 </script>
   
 
+
+  <button id="spGlobalAiLauncher" type="button" aria-label="Open ShopPilot AI" title="ShopPilot AI" onclick="spOpenGlobalCopilot()">
+    <span class="sp-ai-mark">✦</span><span class="sp-ai-launcher-label">ShopPilot AI</span>
+  </button>
 </body>
 </html>
