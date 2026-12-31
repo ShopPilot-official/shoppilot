@@ -2359,7 +2359,9 @@ async function spSend(path, payload, requestId) {
   const token = await getValidIdToken();
   if (!token) throw new Error("Please sign in again to sync your shop.");
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  // AI analysis needs more time than ordinary dashboard requests.
+  const requestTimeout = path === "/ai/business/ask" ? 60000 : 12000;
+  const timeout = window.setTimeout(() => controller.abort(), requestTimeout);
   let response;
   try {
     response = await fetch(WORKER_BASE + path, {
