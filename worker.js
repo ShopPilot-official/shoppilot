@@ -63,7 +63,7 @@ export default {
       if (!question || question.length > 2500)
         return respond({ success: false, error: "Enter a question of up to 2,500 characters." }, 400);
 
-      const result = await answerShopBusinessQuestion(env, auth.token, question);
+      const history = Array.isArray(body.history) ? body.history.slice(-8).map(item => ({\n        role: item?.role === "assistant" ? "assistant" : "user",\n        content: String(item?.content || "").slice(0, 1800)\n      })) : [];\n      const result = await answerShopBusinessQuestion(env, auth.token, question, history);
       return respond(result.data, result.status);
     }
 
@@ -136,7 +136,7 @@ export default {
   }
 };
 
-async function answerShopBusinessQuestion(env, idToken, question) {
+async function answerShopBusinessQuestion(env, idToken, question, history = []) {
   if (!env.OPENAI_API_KEY) {
     return {
       status: 503,
@@ -145,7 +145,7 @@ async function answerShopBusinessQuestion(env, idToken, question) {
   }
 
   const sources = [
-    ["dashboard", "getDashboardData"],
+    ["dashboard", "getDashboardData"],\n    ["settings", "getShopSettings"],\n    ["accounts", "getAccounts"],
     ["products", "getProducts"],
     ["sales", "getSales"],
     ["expenses", "getExpenses"],
