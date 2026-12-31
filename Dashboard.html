@@ -868,14 +868,32 @@
     @media(max-width:780px){.sp-copilot-grid{grid-template-columns:1fr}.sp-copilot-side{order:-1}.sp-copilot-messages{min-height:230px}.sp-copilot-compose{flex-direction:column;align-items:stretch}}
 
     /* Global ShopPilot AI launcher and focused assistant panel */
-    #spGlobalAiLauncher{position:fixed;right:24px;bottom:22px;z-index:10020;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#16a8d8,#2563eb);color:#fff;box-shadow:0 10px 30px rgba(37,99,235,.32),0 3px 8px rgba(15,23,42,.18);cursor:pointer;transition:transform .22s ease,box-shadow .22s ease}
-    #spGlobalAiLauncher:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 15px 34px rgba(37,99,235,.38)}
-    #spGlobalAiLauncher:focus-visible,#spCopilotClose:focus-visible{outline:3px solid #7dd3fc;outline-offset:4px}
+    #spGlobalAiLauncher{position:fixed;right:24px;bottom:104px;z-index:10020;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:#152b49;color:#fff;cursor:pointer;isolation:isolate;box-shadow:0 10px 30px rgba(37,99,235,.28);transition:transform .22s ease}
+    #spGlobalAiLauncher:before{content:"";position:absolute;inset:-3px;border-radius:inherit;background:conic-gradient(from 0deg,#16d9ff,#5865ff,#d946ef,#16d9ff);z-index:-2;animation:spAiLedSpin 2.8s linear infinite}
+    #spGlobalAiLauncher:after{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(145deg,#12365a,#101b36);z-index:-1}
+    #spGlobalAiLauncher:hover{transform:translateY(-2px) scale(1.04)}
+    #spGlobalAiLauncher:focus-visible,#spCopilotClose:focus-visible{outline:3px solid #7dd3fc;outline-offset:5px}
     #spGlobalAiLauncher .sp-ai-mark{font-size:25px;font-weight:800;line-height:1}
-    #spGlobalAiLauncher .sp-ai-launcher-label{position:absolute;right:68px;white-space:nowrap;padding:8px 11px;border-radius:9px;background:var(--panel);color:var(--text);border:1px solid var(--border);font-size:11px;font-weight:700;box-shadow:0 5px 18px rgba(15,23,42,.12)}
-    #ai-copilot.sp-copilot-floating-open{display:block!important;position:fixed!important;inset:18px 18px 18px 18px;z-index:10010;overflow:auto;padding:24px;background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 24px 90px rgba(2,6,23,.35);animation:spAiPanelIn .22s ease-out}
-    #ai-copilot.sp-copilot-floating-open .sp-copilot-shell{max-width:1180px}
-    #spCopilotClose{position:sticky;top:0;float:right;z-index:2;width:38px;height:38px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);font-size:21px;cursor:pointer}
+    #spGlobalAiLauncher .sp-ai-launcher-label{position:absolute;right:68px;white-space:nowrap;padding:8px 11px;border-radius:9px;background:var(--panel);color:var(--text);border:1px solid var(--border);font-size:11px;font-weight:700;box-shadow:0 5px 18px rgba(15,23,42,.12);opacity:0;transform:translateX(5px);pointer-events:none;transition:opacity .16s ease,transform .16s ease}
+    #spGlobalAiLauncher:hover .sp-ai-launcher-label,#spGlobalAiLauncher:focus-visible .sp-ai-launcher-label{opacity:1;transform:translateX(0)}
+    #ai-copilot.sp-copilot-floating-open{display:block!important;position:fixed!important;top:76px!important;right:18px!important;bottom:18px!important;left:auto!important;width:min(430px,calc(100vw - 28px))!important;height:auto!important;z-index:10010;overflow:hidden;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 20px 70px rgba(2,6,23,.3);animation:spAiPanelIn .22s ease-out}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-shell{width:100%;max-width:none;height:100%;margin:0;display:flex;flex-direction:column;min-height:0}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-hero,#ai-copilot.sp-copilot-floating-open .sp-copilot-side{display:none}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-grid{display:flex;flex:1;min-height:0;flex-direction:column}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-chat{display:flex;flex:1;min-height:0;flex-direction:column;padding:12px}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-messages{flex:1;min-height:150px;max-height:none}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-prompts{max-height:82px;overflow:auto;flex-shrink:0}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-compose{flex-direction:row;align-items:flex-end;flex-shrink:0}
+    #ai-copilot.sp-copilot-floating-open .sp-copilot-compose textarea{min-height:48px;max-height:110px;resize:vertical}
+    #spCopilotClose{position:absolute;top:10px;right:12px;z-index:3;width:34px;height:34px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font-size:21px;cursor:pointer}
+    @keyframes spAiLedSpin{to{transform:rotate(360deg)}}
+    .sp-copilot-thinking{align-self:flex-start;display:flex;align-items:center;gap:5px;padding:13px 15px;border:1px solid var(--border);border-radius:13px;background:var(--card)}
+    .sp-copilot-thinking span{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:spAiThinking 1.05s infinite ease-in-out}
+    .sp-copilot-thinking span:nth-child(2){animation-delay:.14s}
+    .sp-copilot-thinking span:nth-child(3){animation-delay:.28s}
+    @keyframes spAiThinking{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-5px)}}
+    @media(max-width:650px){#spGlobalAiLauncher{right:16px!important;bottom:94px!important}#ai-copilot.sp-copilot-floating-open{top:auto!important;right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;height:min(76vh,680px)!important;max-height:calc(100vh - 20px);padding:12px}}
+    @media(prefers-reduced-motion:reduce){#spGlobalAiLauncher:before,.sp-copilot-thinking span{animation:none!important}#spGlobalAiLauncher,#spGlobalAiLauncher .sp-ai-launcher-label{transition:none!important}}
     @keyframes spAiPanelIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
     .page-section.active{animation:spPageEnter .2s ease-out}
     @keyframes spPageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
@@ -1015,40 +1033,9 @@ button:not(:disabled):active{transform:translateY(1px) scale(.99)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto} .page-section.active{animation:none!important} .metric,.nav-item,.panel,.sp-copilot-prompt{transition:none!important}}
 
 
-/* Keep the AI launcher clear of the fixed Install ShopPilot control. */
-#spGlobalAiLauncher{
-  right:24px!important;
-  bottom:104px!important;
-  z-index:10020;
-}
-#spGlobalAiLauncher .sp-ai-launcher-label{
-  opacity:0;
-  transform:translateX(5px);
-  pointer-events:none;
-  transition:opacity .16s ease,transform .16s ease;
-}
-#spGlobalAiLauncher:hover .sp-ai-launcher-label,
-#spGlobalAiLauncher:focus-visible .sp-ai-launcher-label{
-  opacity:1;
-  transform:translateX(0);
-}
-#ai-copilot .sp-copilot-messages{
-  overflow-wrap:anywhere;
-  white-space:pre-wrap;
-  line-height:1.65;
-  scrollbar-width:thin;
-}
-#ai-copilot .sp-copilot-messages pre,
-#ai-copilot .sp-copilot-messages code{
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-@media(max-width:650px){
-  #spGlobalAiLauncher{right:16px!important;bottom:94px!important}
-}
-@media(prefers-reduced-motion:reduce){
-  #spGlobalAiLauncher .sp-ai-launcher-label{transition:none}
-}
+/* Keep AI launcher above the install control; response text remains readable. */
+#ai-copilot .sp-copilot-messages{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65}
+#ai-copilot .sp-copilot-messages pre,#ai-copilot .sp-copilot-messages code{white-space:pre-wrap;overflow-wrap:anywhere}
 
 </style>
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -5391,6 +5378,22 @@ function spCopilotUsePrompt(question) {
   const input = document.getElementById("spCopilotQuestion");
   if (input) { input.value = question; input.focus(); }
 }
+function spCopilotShowThinking() {
+  const list = document.getElementById("spCopilotMessages");
+  if (!list) return;
+  document.getElementById("spCopilotThinking")?.remove();
+  const bubble = document.createElement("div");
+  bubble.id = "spCopilotThinking";
+  bubble.className = "sp-copilot-thinking";
+  bubble.setAttribute("role", "status");
+  bubble.setAttribute("aria-label", "ShopPilot AI is thinking");
+  bubble.innerHTML = "<span></span><span></span><span></span>";
+  list.appendChild(bubble);
+  list.scrollTop = list.scrollHeight;
+}
+function spCopilotHideThinking() {
+  document.getElementById("spCopilotThinking")?.remove();
+}
 function spCopilotAddMessage(role, message) {
   const list = document.getElementById("spCopilotMessages");
   if (!list) return;
@@ -5414,7 +5417,8 @@ async function spCopilotSubmit(event) {
   if (button) { button.disabled = true; button.textContent = "Thinking…"; }
   input.value = "";
   spCopilotAddMessage("user", question);
-  setMsg("spCopilotStatus", "Checking your shop records and preparing an answer…");
+  spCopilotShowThinking();
+  setMsg("spCopilotStatus", "ShopPilot AI is thinking…");
   try {
     const result = await apiCall("/ai/business/ask", { question, history: spCopilotHistory.slice(-8) });
     const answer = result?.answer || result?.data?.answer;
@@ -5427,6 +5431,7 @@ async function spCopilotSubmit(event) {
     spCopilotAddMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again."));
     setMsg("spCopilotStatus", error.message || "AI request failed.", true);
   } finally {
+    spCopilotHideThinking();
     spCopilotBusy = false;
     if (button) { button.disabled = false; button.textContent = "Ask AI →"; }
   }
